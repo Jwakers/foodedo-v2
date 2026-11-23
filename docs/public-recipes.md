@@ -32,6 +32,8 @@ Each public recipe has a title, description, canonical, social image preview and
 
 Canonical defaults use `https://www.foodedo.com`; `SITE_URL` overrides `NEXT_PUBLIC_SITE_URL`. The server passes the canonical into hydrated recipe schema to prevent server/client environment differences changing it. Production DNS/TLS, hostname redirects, native associated domains and Search Console remain deployment checks; this work does not deploy or configure them. Legacy landing/help/policy URL coverage is documented in [Public URL continuity](./public-url-migration.md).
 
+Public catalogue markup uses `recipeCategory: "Dinner"`, matching the evening-meal catalogue scope. Each `HowToStep` includes a descriptive name taken from its first instruction sentence (long sentences are shortened at a word boundary) and a canonical `#step-N` URL targeting the corresponding visible method item. Drawer previews omit those anchors to avoid duplicate targets. Ratings and video remain absent until genuine public ratings or recipe videos exist. After deployment, check representative URLs in Google’s Rich Results Test and request Search Console validation for the resolved warnings; recrawling is required.
+
 ## Quality checks
 
 - Unit tests cover native versus web browsing paths, reserved routes, query precedence, schema facts, optional fields and escaping.

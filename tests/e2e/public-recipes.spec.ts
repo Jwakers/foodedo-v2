@@ -167,6 +167,17 @@ test("public recipes remain readable without JavaScript", async ({
     await expect(
       page.getByRole("heading", { name: "Method", exact: true }),
     ).toBeVisible();
+    const schema = JSON.parse(
+      (await page.locator('script[type="application/ld+json"]').textContent())!,
+    );
+    expect(schema.recipeCategory).toBe("Dinner");
+    for (const step of schema.recipeInstructions) {
+      const target = page.locator(new URL(step.url).hash);
+      await expect(target).toHaveCount(1);
+      await expect(target).toContainText(step.text);
+      expect(step.name.length).toBeGreaterThan(0);
+      expect(step.text).toContain(step.name.replace(/…$/, ""));
+    }
     await page
       .getByRole("navigation", { name: "Primary" })
       .getByRole("link", { name: "Recipes" })

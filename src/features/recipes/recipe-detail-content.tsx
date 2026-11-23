@@ -1,6 +1,7 @@
 "use client";
 
 import { formatRecipeHeading } from "@/lib/domain/recipe-headings";
+import { recipeStepAnchor } from "@/lib/domain/recipe-step-display";
 import { AllergyWarning } from "@/features/allergies/allergy-warning";
 import { useAllergies } from "@/features/allergies/allergy-context";
 import {
@@ -391,7 +392,12 @@ export function RecipeDetailContent({
                   {formatRecipeHeading(step.group)}
                 </li>
               ) : null}
-              <li className="flex gap-3.5">
+              <li
+                id={
+                  presentation === "page" ? recipeStepAnchor(index) : undefined
+                }
+                className="flex scroll-mt-24 gap-3.5"
+              >
                 <span
                   className="flex size-7 shrink-0 items-center justify-center rounded-full bg-leaf-soft text-14 font-bold text-leaf"
                   aria-hidden="true"

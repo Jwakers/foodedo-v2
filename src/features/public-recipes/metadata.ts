@@ -7,6 +7,10 @@ import {
 } from "@/lib/domain/recipe-display";
 import { siteUrl } from "@/lib/seo/site-url";
 import { publicRecipePath } from "@/lib/routing/recipes";
+import {
+  recipeStepAnchor,
+  recipeStepName,
+} from "@/lib/domain/recipe-step-display";
 
 export function recipeDescription(recipe: CatalogueMeal) {
   return (
@@ -70,6 +74,8 @@ export function recipeStructuredData(
     version: recipe.version,
     description: recipeDescription(recipe),
     url: canonicalUrl,
+    // The public catalogue is curated for evening meals (product principles).
+    recipeCategory: "Dinner",
     image: recipe.imageSrc
       ? new URL(recipe.imageSrc, canonicalUrl).toString()
       : undefined,
@@ -94,8 +100,10 @@ export function recipeStructuredData(
         .filter(Boolean)
         .join(" ");
     }),
-    recipeInstructions: recipe.steps.map((step) => ({
+    recipeInstructions: recipe.steps.map((step, index) => ({
       "@type": "HowToStep",
+      name: recipeStepName(step.text),
+      url: `${canonicalUrl}#${recipeStepAnchor(index)}`,
       text: step.text,
     })),
   };

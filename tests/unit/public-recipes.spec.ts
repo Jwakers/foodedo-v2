@@ -5,6 +5,7 @@ import {
   recipeStructuredData,
 } from "../../src/features/public-recipes/metadata";
 import { jsonLd } from "../../src/features/blog/metadata";
+import { recipeStepName } from "../../src/lib/domain/recipe-step-display";
 
 const recipe: CatalogueMeal = {
   id: "meal-one",
@@ -43,14 +44,23 @@ test("recipe metadata and structured data use authored facts and the public cano
     prepTime: "PT10M",
     cookTime: "PT20M",
     totalTime: "PT30M",
+    recipeCategory: "Dinner",
     recipeIngredient: ["400 g beans (drained)"],
-    recipeInstructions: [{ "@type": "HowToStep", text: "Cook the beans." }],
+    recipeInstructions: [
+      {
+        "@type": "HowToStep",
+        name: "Cook the beans.",
+        text: "Cook the beans.",
+        url: "https://www.foodedo.com/recipes/one-pot-dinner#step-1",
+      },
+    ],
   });
   for (const missing of [
     "datePublished",
     "dateModified",
     "author",
     "aggregateRating",
+    "video",
     "nutrition",
   ])
     expect(data).not.toHaveProperty(missing);
@@ -87,7 +97,26 @@ test("hydrated schema preserves the server canonical and resolves image URLs", (
   ).toMatchObject({
     url: canonical,
     image: "https://preview.example/photo.jpg",
+    recipeInstructions: [{ url: `${canonical}#step-1` }],
   });
+});
+
+test("step names describe existing instructions without inventing actions", () => {
+  expect(recipeStepName("  Heat the oil.\n Add the onions. ")).toBe(
+    "Heat the oil.",
+  );
+  expect(recipeStepName("Add 1.5 litres of water. Bring to the boil.")).toBe(
+    "Add 1.5 litres of water.",
+  );
+  expect(recipeStepName("Mix everything until smooth")).toBe(
+    "Mix everything until smooth",
+  );
+  const long =
+    "Put the rice in a saucepan with cold water and a pinch of salt and bring it gently to the boil before covering with a tight-fitting lid.";
+  const name = recipeStepName(long);
+  expect(name.length).toBeLessThanOrEqual(101);
+  expect(name).toMatch(/\S…$/);
+  expect(long.startsWith(name.slice(0, -1) + " ")).toBe(true);
 });
 
 test("social previews use a compact recipe-specific JPEG while schema keeps the original photo", () => {
