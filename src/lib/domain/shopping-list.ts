@@ -1,3 +1,4 @@
+import { formatCountUnit, parseDisplayQuantity } from "./ingredient-amounts";
 import type { RecipeIngredientLine, ShoppingCategory } from "./recipes";
 import { normaliseImportedDisplayAmount } from "./recipe-normalization";
 import {
@@ -177,9 +178,9 @@ export function formatShoppingItemDisplayName<TRecipeId extends string>(
   }
   // Garlic uses the conventional English order “garlic cloves”.
   if (normaliseIngredientName(name) === "garlic" && unit === "clove") {
-    return `${quantityLabel} ${shoppingIngredientDisplayName(name)} ${formatUnit(unit, quantity)}`;
+    return `${quantityLabel} ${shoppingIngredientDisplayName(name)} ${formatCountUnit(unit, quantity)}`;
   }
-  return `${quantityLabel} ${formatUnit(unit, quantity)} ${shoppingIngredientDisplayName(name)}`;
+  return `${quantityLabel} ${formatCountUnit(unit, quantity)} ${shoppingIngredientDisplayName(name)}`;
 }
 
 export function prepareManualShoppingItemName(name: string) {
@@ -212,24 +213,19 @@ function ingredientAmount(ingredient: RecipeIngredientLine) {
 }
 
 function parseAmount(amount: string) {
-  const match = amount.trim().match(/^(\d+(?:\.\d+)?)\s*(.*)$/);
+  const match = amount
+    .trim()
+    .match(/^((?:\d+)?[¼½¾⅓⅔⅛⅜⅝⅞]|\d+(?:\.\d+)?)\s*(.*)$/);
   if (!match) return null;
   return {
-    quantity: Number(match[1]),
+    quantity: parseDisplayQuantity(match[1])!,
     unit: normaliseUnit(match[2]?.trim().toLowerCase() ?? ""),
   };
 }
 
 function normaliseUnit(unit: string) {
-  if (["tins", "cans", "cloves", "bunches", "heads"].includes(unit)) {
-    return unit.endsWith("ches") ? unit.slice(0, -2) : unit.slice(0, -1);
-  }
-  return unit;
-}
-
-function formatUnit(unit: string, quantity: number) {
-  if (quantity === 1) return unit;
-  if (["tin", "can", "clove", "head"].includes(unit)) return `${unit}s`;
-  if (unit === "bunch") return "bunches";
-  return unit;
+  return unit.replace(
+    /\b(tins|cans|cloves|bunches|heads|packets|handfuls|slices|pieces|packs)$/,
+    (plural) => (plural === "bunches" ? "bunch" : plural.slice(0, -1)),
+  );
 }

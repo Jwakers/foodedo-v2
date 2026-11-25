@@ -37,5 +37,6 @@ jobs:
       - run: node scripts/check-public-pages-build.mjs web
       - run: node scripts/check-public-recipes-build.mjs web
       - run: node scripts/test-public-recipes-cache.mjs
+      - run: node scripts/test-blog-sitemap-cache.mjs
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e

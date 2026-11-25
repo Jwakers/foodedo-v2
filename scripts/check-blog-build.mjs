@@ -13,13 +13,14 @@ const manifest = JSON.parse(
 const routePaths = JSON.parse(
   await readFile(".next/server/app-paths-manifest.json", "utf8"),
 );
-assert.equal(
-  manifest.routes["/sitemap.xml"]?.compute,
-  "static",
-  "Sitemap must be statically generated",
-);
-
 if (mode === "web") {
+  assert.equal(
+    manifest.routes["/sitemap.xml"],
+    undefined,
+    "Web sitemap must run at request time, not ship as a static XML asset",
+  );
+  assert.ok(routePaths["/sitemap.xml/route"]);
+  assert.ok(routePaths["/api/sanity/revalidate/route"]);
   const { redirects } = JSON.parse(
     await readFile(".next/routes-manifest.json", "utf8"),
   );
@@ -29,7 +30,6 @@ if (mode === "web") {
   );
   const routes = [
     "/blog",
-    "/sitemap.xml",
     ...inventory.cmsArticles.map(({ path }) => path),
     ...inventory.localGuides.map(({ path }) => path),
   ];
@@ -56,9 +56,14 @@ if (mode === "web") {
     "New articles must not require a rebuild",
   );
   console.log(
-    "Blog index, preserved articles without redirects and sitemap are prerendered with 60-second ISR; new article paths remain enabled.",
+    "Blog index, preserved articles without redirects are prerendered with 60-second ISR; new article paths remain enabled.",
   );
 } else {
+  assert.equal(manifest.routes["/sitemap.xml"]?.compute, "static");
+  assert.ok(
+    !routePaths["/api/sanity/revalidate/route"],
+    "Sanity webhook leaked into native build",
+  );
   assert.ok(
     !Object.keys(routePaths).some((route) => route.includes("/blog")),
     "Blog routes leaked into the native build",

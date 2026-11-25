@@ -97,10 +97,9 @@ if (mode === "native") {
     !Object.keys(paths).some((route) => route.includes("/recipes/page/")),
     "Separate path-based directory routes must not remain",
   );
-  const sitemap = await readFile(".next/server/app/sitemap.xml.body", "utf8");
-  assert.ok(sitemap.includes("/recipes/beef-lasagne"));
-  assert.ok(!sitemap.includes("/discover"));
-  assert.ok(!sitemap.includes("/recipes/view?"));
+  assert.equal(manifest.routes["/sitemap.xml"], undefined);
+  assert.ok(paths["/sitemap.xml/route"], "Runtime sitemap route is missing");
+  // Runtime XML content is checked by test-public-recipes-cache.mjs and E2E.
   console.log(
     "Public recipe pages are prebuilt with 24-hour ISR; directory renders query parameters using cached catalogue data; new slugs remain enabled.",
   );

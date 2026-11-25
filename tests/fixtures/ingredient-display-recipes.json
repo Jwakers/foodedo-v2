@@ -1,0 +1,1472 @@
+[
+  {
+    "allergenIds": ["milk", "garlic"],
+    "cookMinutes": 15,
+    "costBand": "standard",
+    "description": "Spiced chicken breast, crisp salad and lemon-garlic yogurt stuffed into warm pittas. The quantities here make 4 filled pittas, enough for 2 hearty portions.",
+    "id": "chicken-shawarma-wraps",
+    "imageSrc": "https://moonlit-perch-843.convex.cloud/api/storage/85b1a3a5-53ec-4a0f-86a3-3e57989e0167",
+    "ingredients": [
+      {
+        "id": "ingredient-0ac4a23df75d50c4",
+        "name": "chicken breast",
+        "note": "thinly sliced into 5 mm strips",
+        "quantity": "400",
+        "shoppingCategory": "meat_and_fish",
+        "unit": "g"
+      },
+      {
+        "id": "ingredient-a6bce00eb15d73f4",
+        "name": "ground cumin",
+        "quantity": "1",
+        "shoppingCategory": "pantry",
+        "unit": "tsp"
+      },
+      {
+        "id": "ingredient-new-coriander",
+        "name": "ground coriander",
+        "quantity": "1",
+        "shoppingCategory": "pantry",
+        "unit": "tsp"
+      },
+      {
+        "id": "ingredient-f5ba129668c63d7b",
+        "name": "smoked paprika",
+        "quantity": "1",
+        "shoppingCategory": "pantry",
+        "unit": "tsp"
+      },
+      {
+        "id": "ingredient-new-turmeric",
+        "name": "ground turmeric",
+        "quantity": "1/2",
+        "shoppingCategory": "pantry",
+        "unit": "tsp"
+      },
+      {
+        "id": "ingredient-new-cinnamon",
+        "name": "ground cinnamon",
+        "quantity": "1/4",
+        "shoppingCategory": "pantry",
+        "unit": "tsp"
+      },
+      {
+        "id": "ingredient-85153a464b2a377b",
+        "name": "olive oil",
+        "quantity": "1",
+        "shoppingCategory": "pantry",
+        "unit": "tbsp"
+      },
+      {
+        "id": "ingredient-c5ecaa396ad7c6ca",
+        "name": "garlic",
+        "note": "finely grated or minced",
+        "quantity": "2",
+        "shoppingCategory": "fruit_and_veg",
+        "unit": "clove"
+      },
+      {
+        "id": "ingredient-new-lemon",
+        "name": "lemon",
+        "note": "juice half for the marinade and half for the sauce; cut the rest into wedges to serve if you like",
+        "quantity": "1",
+        "shoppingCategory": "fruit_and_veg",
+        "unit": "whole"
+      },
+      {
+        "id": "ingredient-83632b4d8c1e3bd8",
+        "name": "Greek-style yogurt",
+        "quantity": "200",
+        "shoppingCategory": "dairy_and_eggs",
+        "unit": "g"
+      },
+      {
+        "id": "ingredient-new-lettuce",
+        "name": "little gem lettuce",
+        "note": "shredded",
+        "quantity": "1",
+        "shoppingCategory": "fruit_and_veg",
+        "unit": "whole"
+      },
+      {
+        "id": "ingredient-5c94042d8a4ac6db",
+        "name": "cucumber",
+        "note": "thinly sliced",
+        "quantity": "1/2",
+        "shoppingCategory": "fruit_and_veg",
+        "unit": "whole"
+      },
+      {
+        "id": "ingredient-dfffc3d48379ead2",
+        "name": "tomato",
+        "note": "ripe, thinly sliced",
+        "quantity": "2",
+        "shoppingCategory": "fruit_and_veg",
+        "unit": "whole"
+      },
+      {
+        "id": "ingredient-f3bf533138ca8c0c",
+        "name": "pitta bread",
+        "quantity": "4",
+        "shoppingCategory": "bakery",
+        "unit": "whole"
+      },
+      {
+        "id": "ingredient-new-salt",
+        "name": "fine salt",
+        "quantity": "to taste",
+        "shoppingCategory": "pantry"
+      },
+      {
+        "id": "ingredient-new-pepper",
+        "name": "black pepper",
+        "note": "freshly ground",
+        "quantity": "to taste",
+        "shoppingCategory": "pantry"
+      }
+    ],
+    "notes": [],
+    "position": 16,
+    "possibleAllergenIds": ["wheat"],
+    "prepMinutes": 15,
+    "proteinCategory": "chicken",
+    "servingScaling": "source_only",
+    "servings": 2,
+    "slug": "chicken-shawarma-wraps",
+    "steps": [
+      {
+        "id": "step-d442f657afac8e54",
+        "ingredientMapping": {
+          "hasFixedAmounts": true,
+          "inputSignature": "edb007b5-b0a2c039-3492:step-d442f657afac8e54",
+          "origin": "deterministic",
+          "references": [
+            {
+              "end": 33,
+              "ingredientIds": ["ingredient-0ac4a23df75d50c4"],
+              "optional": false,
+              "start": 26,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 48,
+              "ingredientIds": ["ingredient-a6bce00eb15d73f4"],
+              "optional": false,
+              "start": 43,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 59,
+              "ingredientIds": ["ingredient-new-coriander"],
+              "optional": false,
+              "start": 50,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 75,
+              "ingredientIds": ["ingredient-f5ba129668c63d7b"],
+              "optional": false,
+              "start": 61,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 85,
+              "ingredientIds": ["ingredient-new-turmeric"],
+              "optional": false,
+              "start": 77,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 95,
+              "ingredientIds": ["ingredient-new-cinnamon"],
+              "optional": false,
+              "start": 87,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 112,
+              "ingredientIds": ["ingredient-c5ecaa396ad7c6ca"],
+              "optional": false,
+              "start": 106,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 132,
+              "ingredientIds": ["ingredient-new-lemon"],
+              "optional": false,
+              "start": 121,
+              "status": "resolved",
+              "usage": "instruction_amount"
+            },
+            {
+              "end": 156,
+              "ingredientIds": ["ingredient-85153a464b2a377b"],
+              "optional": false,
+              "start": 147,
+              "status": "resolved",
+              "usage": "instruction_amount"
+            },
+            {
+              "end": 170,
+              "ingredientIds": ["ingredient-new-salt"],
+              "optional": false,
+              "start": 166,
+              "status": "resolved",
+              "usage": "instruction_amount"
+            },
+            {
+              "end": 203,
+              "ingredientIds": ["ingredient-new-pepper"],
+              "optional": false,
+              "start": 191,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 350,
+              "ingredientIds": ["ingredient-0ac4a23df75d50c4"],
+              "optional": false,
+              "start": 343,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 493,
+              "ingredientIds": ["ingredient-0ac4a23df75d50c4"],
+              "optional": false,
+              "start": 486,
+              "status": "resolved",
+              "usage": "recipe_total"
+            }
+          ],
+          "status": "partial",
+          "version": 1
+        },
+        "text": "In a medium bowl, mix the chicken with the cumin, coriander, smoked paprika, turmeric, cinnamon, half the garlic, 1 tbsp lemon juice, 2 tsp of the olive oil, 1/2 tsp salt and a good grind of black pepper. Toss well, cover and leave to marinate for 10\u201315 minutes at room temperature while you make the sauce and prepare the salad. Keep the raw chicken and anything that has touched it away from the salad and sauce, wash your hands, knife and board after handling it, and never wash raw chicken.",
+        "timerCues": [
+          {
+            "durationSeconds": 600,
+            "id": "timer-9504f13924751426",
+            "label": "Marinate the chicken"
+          }
+        ]
+      },
+      {
+        "id": "step-ede777460ef3869c",
+        "ingredientMapping": {
+          "hasFixedAmounts": true,
+          "inputSignature": "edb007b5-b0a2c039-3492:step-ede777460ef3869c",
+          "origin": "deterministic",
+          "references": [
+            {
+              "end": 41,
+              "ingredientIds": ["ingredient-c5ecaa396ad7c6ca"],
+              "optional": false,
+              "start": 35,
+              "status": "resolved",
+              "usage": "remaining"
+            },
+            {
+              "end": 61,
+              "ingredientIds": ["ingredient-new-lemon"],
+              "optional": false,
+              "start": 50,
+              "status": "resolved",
+              "usage": "instruction_amount"
+            },
+            {
+              "end": 78,
+              "ingredientIds": ["ingredient-new-salt"],
+              "optional": false,
+              "start": 74,
+              "status": "resolved",
+              "usage": "remaining"
+            },
+            {
+              "end": 98,
+              "ingredientIds": ["ingredient-new-pepper"],
+              "optional": false,
+              "start": 92,
+              "status": "resolved",
+              "usage": "remaining"
+            },
+            {
+              "end": 118,
+              "ingredientIds": ["ingredient-5c94042d8a4ac6db"],
+              "optional": false,
+              "start": 110,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 131,
+              "ingredientIds": ["ingredient-dfffc3d48379ead2"],
+              "optional": false,
+              "start": 123,
+              "status": "resolved",
+              "usage": "recipe_total"
+            }
+          ],
+          "status": "complete",
+          "version": 1
+        },
+        "text": "Stir the yogurt with the remaining garlic, 1 tbsp lemon juice, a pinch of salt and a little pepper. Slice the cucumber and tomatoes, shred the lettuce, and set everything aside for assembling."
+      },
+      {
+        "id": "step-1b9ed887e01754a3",
+        "ingredientMapping": {
+          "hasFixedAmounts": true,
+          "inputSignature": "edb007b5-b0a2c039-3492:step-1b9ed887e01754a3",
+          "origin": "deterministic",
+          "references": [
+            {
+              "end": 102,
+              "ingredientIds": ["ingredient-85153a464b2a377b"],
+              "optional": false,
+              "start": 93,
+              "status": "resolved",
+              "usage": "instruction_amount"
+            },
+            {
+              "end": 129,
+              "ingredientIds": ["ingredient-0ac4a23df75d50c4"],
+              "optional": false,
+              "start": 122,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 299,
+              "ingredientIds": ["ingredient-0ac4a23df75d50c4"],
+              "optional": false,
+              "start": 292,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 586,
+              "ingredientIds": ["ingredient-0ac4a23df75d50c4"],
+              "optional": false,
+              "start": 579,
+              "status": "resolved",
+              "usage": "recipe_total"
+            }
+          ],
+          "status": "partial",
+          "version": 1
+        },
+        "text": "Heat a large frying pan, ideally about 28 cm, over medium-high heat. Add the remaining 1 tsp olive oil. When hot, add the chicken in a single layer and cook for 6\u20138 minutes, turning regularly, until lightly charred in places and cooked through; if your pan is small, cook in 2 batches so the chicken sears rather than steams. Check the thickest pieces with a clean probe thermometer; they must reach 75\u00b0C for 30 seconds, or 70\u00b0C for 2 minutes. Transfer to a plate and rest for 2 minutes. Discard any marinade left in the bowl, and use clean tongs or a clean plate for the cooked chicken.",
+        "timerCues": [
+          {
+            "durationSeconds": 360,
+            "id": "timer-3ac694bea07fdbda",
+            "label": "Cook the chicken"
+          },
+          {
+            "durationSeconds": 120,
+            "id": "timer-cc4d6f9bbc09a007",
+            "label": "Rest the chicken"
+          }
+        ]
+      },
+      {
+        "id": "step-f624ba23c7e92ac0",
+        "ingredientMapping": {
+          "hasFixedAmounts": false,
+          "inputSignature": "edb007b5-b0a2c039-3492:step-f624ba23c7e92ac0",
+          "origin": "deterministic",
+          "references": [],
+          "status": "complete",
+          "version": 1
+        },
+        "text": "Warm the pittas one at a time in the dry pan over medium heat for 20\u201330 seconds per side until soft and pliable, then wrap them in a clean tea towel so they stay warm.",
+        "timerCues": [
+          {
+            "durationSeconds": 20,
+            "id": "timer-new-pitta-side-1",
+            "label": "Warm a pitta, first side"
+          },
+          {
+            "durationSeconds": 20,
+            "id": "timer-new-pitta-side-2",
+            "label": "Warm a pitta, second side"
+          }
+        ]
+      },
+      {
+        "id": "step-4a214c8764fb2308",
+        "ingredientMapping": {
+          "hasFixedAmounts": false,
+          "inputSignature": "edb007b5-b0a2c039-3492:step-4a214c8764fb2308",
+          "origin": "deterministic",
+          "references": [
+            {
+              "end": 18,
+              "ingredientIds": ["ingredient-c5ecaa396ad7c6ca"],
+              "optional": false,
+              "start": 12,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 75,
+              "ingredientIds": ["ingredient-0ac4a23df75d50c4"],
+              "optional": false,
+              "start": 68,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 85,
+              "ingredientIds": ["ingredient-5c94042d8a4ac6db"],
+              "optional": false,
+              "start": 77,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 98,
+              "ingredientIds": ["ingredient-dfffc3d48379ead2"],
+              "optional": false,
+              "start": 90,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 167,
+              "ingredientIds": ["ingredient-new-lemon"],
+              "optional": true,
+              "start": 162,
+              "status": "resolved",
+              "usage": "remaining"
+            }
+          ],
+          "status": "partial",
+          "version": 1
+        },
+        "text": "Spread some garlic yogurt over each warm pitta. Divide the lettuce, chicken, cucumber and tomatoes between them, spoon over the remaining sauce, add a squeeze of lemon if you like, then fold or roll. Serve straight away, 2 pittas per person."
+      }
+    ],
+    "title": "Chicken Shawarma Pitta Wraps",
+    "version": 2
+  },
+  {
+    "allergenIds": ["wheat", "garlic"],
+    "cookMinutes": 40,
+    "costBand": "budget",
+    "description": "Deeply browned aubergine and chickpeas simmered in a warmly spiced tomato sauce, served over fluffy parsley couscous with lemon.",
+    "id": "aubergine-and-chickpea-tagine-with-herby-couscous",
+    "imageSrc": "https://bold-walrus-818.eu-west-1.convex.cloud/api/storage/f9437e32-fdc2-466c-afe8-44244c02d24d",
+    "ingredients": [
+      {
+        "group": "Tagine",
+        "id": "ingredient-a0f70fe632d960bf",
+        "name": "aubergine",
+        "note": "cut into 2-3 cm cubes, about 650 g total",
+        "quantity": "2",
+        "shoppingCategory": "fruit_and_veg",
+        "unit": "whole"
+      },
+      {
+        "group": "Tagine",
+        "id": "ingredient-ed38a60a77ba392d",
+        "name": "onion",
+        "note": "large, finely sliced, about 180 g",
+        "quantity": "1",
+        "shoppingCategory": "fruit_and_veg",
+        "unit": "whole"
+      },
+      {
+        "group": "Tagine",
+        "id": "ingredient-dc620d03b81ad635",
+        "name": "garlic",
+        "note": "minced",
+        "quantity": "3",
+        "shoppingCategory": "fruit_and_veg",
+        "unit": "clove"
+      },
+      {
+        "group": "Tagine",
+        "id": "ingredient-fbb4ef76f2497017",
+        "name": "ground cumin",
+        "quantity": "1.5",
+        "shoppingCategory": "pantry",
+        "unit": "tsp"
+      },
+      {
+        "group": "Tagine",
+        "id": "ingredient-54dcda2bd181d797",
+        "name": "ground coriander",
+        "quantity": "1.5",
+        "shoppingCategory": "pantry",
+        "unit": "tsp"
+      },
+      {
+        "group": "Tagine",
+        "id": "ingredient-646d47091e9f647b",
+        "name": "ground cinnamon",
+        "quantity": "0.5",
+        "shoppingCategory": "pantry",
+        "unit": "tsp"
+      },
+      {
+        "group": "Tagine",
+        "id": "ingredient-new-tomato-puree",
+        "name": "tomato pur\u00e9e",
+        "quantity": "2",
+        "shoppingCategory": "pantry",
+        "unit": "tbsp"
+      },
+      {
+        "group": "Tagine",
+        "id": "ingredient-5689d6d86297d0ec",
+        "name": "chopped tomatoes",
+        "quantity": "1",
+        "shoppingCategory": "pantry",
+        "unit": "400 g can"
+      },
+      {
+        "group": "Tagine",
+        "id": "ingredient-a1e02365c4d9fd66",
+        "name": "vegetable stock",
+        "note": "hot",
+        "quantity": "250",
+        "shoppingCategory": "pantry",
+        "unit": "ml"
+      },
+      {
+        "group": "Tagine",
+        "id": "ingredient-311261719e1f0043",
+        "name": "chickpeas",
+        "note": "drained, about 480 g total",
+        "quantity": "2",
+        "shoppingCategory": "pantry",
+        "unit": "400 g can"
+      },
+      {
+        "group": "Tagine",
+        "id": "ingredient-60d761f41f56fda1",
+        "name": "olive oil",
+        "quantity": "3",
+        "shoppingCategory": "pantry",
+        "unit": "tbsp"
+      },
+      {
+        "group": "Tagine",
+        "id": "ingredient-new-salt",
+        "name": "fine salt",
+        "note": "plus extra to taste",
+        "quantity": "1",
+        "shoppingCategory": "pantry",
+        "unit": "tsp"
+      },
+      {
+        "group": "Tagine",
+        "id": "ingredient-new-pepper",
+        "name": "black pepper",
+        "note": "plus extra to taste",
+        "quantity": "0.5",
+        "shoppingCategory": "pantry",
+        "unit": "tsp"
+      },
+      {
+        "group": "Couscous",
+        "id": "ingredient-c2d4aab4f4ec9a9c",
+        "name": "couscous",
+        "quantity": "250",
+        "shoppingCategory": "pantry",
+        "unit": "g"
+      },
+      {
+        "group": "Couscous",
+        "id": "ingredient-new-water",
+        "name": "boiling water",
+        "quantity": "300",
+        "shoppingCategory": "other",
+        "unit": "ml"
+      },
+      {
+        "group": "Couscous",
+        "id": "ingredient-884332f055fdfbb0",
+        "name": "flat-leaf parsley",
+        "note": "leaves chopped, about 20 g",
+        "quantity": "1",
+        "shoppingCategory": "fruit_and_veg",
+        "unit": "small bunch"
+      },
+      {
+        "group": "To serve",
+        "id": "ingredient-new-lemon",
+        "name": "lemon",
+        "note": "half juiced, half cut into wedges",
+        "quantity": "1",
+        "shoppingCategory": "fruit_and_veg",
+        "unit": "whole"
+      }
+    ],
+    "notes": [],
+    "position": 75,
+    "possibleAllergenIds": ["celery"],
+    "prepMinutes": 20,
+    "proteinCategory": "meat-free",
+    "servingScaling": "source_only",
+    "servings": 4,
+    "slug": "aubergine-and-chickpea-tagine-with-herby-couscous",
+    "steps": [
+      {
+        "group": "Tagine",
+        "id": "step-8cd69941aace352f",
+        "ingredientMapping": {
+          "hasFixedAmounts": true,
+          "inputSignature": "105801d8-b7f7825a-3441:step-8cd69941aace352f",
+          "origin": "deterministic",
+          "references": [
+            {
+              "end": 28,
+              "ingredientIds": ["ingredient-60d761f41f56fda1"],
+              "optional": false,
+              "start": 19,
+              "status": "resolved",
+              "usage": "instruction_amount"
+            },
+            {
+              "end": 134,
+              "ingredientIds": ["ingredient-a0f70fe632d960bf"],
+              "optional": false,
+              "start": 125,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 159,
+              "ingredientIds": ["ingredient-new-salt"],
+              "optional": false,
+              "start": 155,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 170,
+              "ingredientIds": ["ingredient-new-pepper"],
+              "optional": false,
+              "start": 164,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 336,
+              "ingredientIds": ["ingredient-a0f70fe632d960bf"],
+              "optional": false,
+              "start": 327,
+              "status": "resolved",
+              "usage": "remaining"
+            },
+            {
+              "end": 363,
+              "ingredientIds": ["ingredient-60d761f41f56fda1"],
+              "optional": false,
+              "start": 360,
+              "status": "resolved",
+              "usage": "instruction_amount"
+            },
+            {
+              "end": 418,
+              "ingredientIds": ["ingredient-a0f70fe632d960bf"],
+              "optional": false,
+              "start": 409,
+              "status": "resolved",
+              "usage": "recipe_total"
+            }
+          ],
+          "status": "complete",
+          "version": 1
+        },
+        "text": "Heat 2 tbsp of the olive oil in a large 30 cm frying pan, saut\u00e9 pan or shallow casserole over medium-high heat. Add half the aubergine with a pinch of the salt and pepper and cook for 8-10 minutes, turning every couple of minutes, until deeply golden and starting to soften. Transfer to a plate, then repeat with the remaining aubergine, using the last 1 tbsp oil if the pan looks dry. Cook in batches so the aubergine browns rather than steams.",
+        "timerCues": [
+          {
+            "durationSeconds": 480,
+            "id": "timer-new-aubergine-batch-1",
+            "label": "Brown aubergine batch 1 check"
+          },
+          {
+            "durationSeconds": 480,
+            "id": "timer-new-aubergine-batch-2",
+            "label": "Brown aubergine batch 2 check"
+          }
+        ]
+      },
+      {
+        "group": "Tagine",
+        "id": "step-5b2270655890859d",
+        "ingredientMapping": {
+          "hasFixedAmounts": true,
+          "inputSignature": "105801d8-b7f7825a-3441:step-5b2270655890859d",
+          "origin": "deterministic",
+          "references": [
+            {
+              "end": 40,
+              "ingredientIds": ["ingredient-ed38a60a77ba392d"],
+              "optional": false,
+              "start": 35,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 78,
+              "ingredientIds": ["ingredient-new-salt"],
+              "optional": false,
+              "start": 74,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 176,
+              "ingredientIds": ["ingredient-dc620d03b81ad635"],
+              "optional": false,
+              "start": 170,
+              "status": "resolved",
+              "usage": "whole"
+            },
+            {
+              "end": 183,
+              "ingredientIds": ["ingredient-fbb4ef76f2497017"],
+              "optional": false,
+              "start": 178,
+              "status": "resolved",
+              "usage": "whole"
+            },
+            {
+              "end": 194,
+              "ingredientIds": ["ingredient-54dcda2bd181d797"],
+              "optional": false,
+              "start": 185,
+              "status": "resolved",
+              "usage": "whole"
+            },
+            {
+              "end": 204,
+              "ingredientIds": ["ingredient-646d47091e9f647b"],
+              "optional": false,
+              "start": 196,
+              "status": "resolved",
+              "usage": "whole"
+            },
+            {
+              "end": 221,
+              "ingredientIds": ["ingredient-new-tomato-puree"],
+              "optional": false,
+              "start": 209,
+              "status": "resolved",
+              "usage": "whole"
+            },
+            {
+              "end": 290,
+              "ingredientIds": ["ingredient-5689d6d86297d0ec"],
+              "optional": false,
+              "start": 274,
+              "status": "resolved",
+              "usage": "whole"
+            },
+            {
+              "end": 301,
+              "ingredientIds": ["ingredient-a1e02365c4d9fd66"],
+              "optional": false,
+              "start": 296,
+              "status": "ambiguous",
+              "usage": "whole"
+            },
+            {
+              "end": 315,
+              "ingredientIds": ["ingredient-311261719e1f0043"],
+              "optional": false,
+              "start": 306,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 342,
+              "ingredientIds": ["ingredient-a0f70fe632d960bf"],
+              "optional": false,
+              "start": 333,
+              "status": "resolved",
+              "usage": "recipe_total"
+            }
+          ],
+          "status": "partial",
+          "version": 1
+        },
+        "text": "Reduce the heat to medium. Add the onion to the pan with another pinch of salt and cook for 6-8 minutes, stirring often, until softened and lightly coloured. Stir in the garlic, cumin, coriander, cinnamon and tomato pur\u00e9e and cook for 1 minute, stirring constantly. Add the chopped tomatoes, hot stock and chickpeas, then return the aubergine and any juices to the pan.",
+        "timerCues": [
+          {
+            "durationSeconds": 360,
+            "id": "timer-new-onion-soften",
+            "label": "Soften onion check"
+          },
+          {
+            "durationSeconds": 60,
+            "id": "timer-7d23a5bdcea5b919",
+            "label": "Cook garlic, spices and tomato pur\u00e9e"
+          }
+        ]
+      },
+      {
+        "group": "Tagine",
+        "id": "step-ebc09b0ba1ee0a4d",
+        "ingredientMapping": {
+          "hasFixedAmounts": true,
+          "inputSignature": "105801d8-b7f7825a-3441:step-ebc09b0ba1ee0a4d",
+          "origin": "deterministic",
+          "references": [
+            {
+              "end": 105,
+              "ingredientIds": ["ingredient-a0f70fe632d960bf"],
+              "optional": false,
+              "start": 96,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 191,
+              "ingredientIds": ["ingredient-new-lemon"],
+              "optional": false,
+              "start": 180,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 217,
+              "ingredientIds": ["ingredient-new-salt"],
+              "optional": false,
+              "start": 213,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 228,
+              "ingredientIds": ["ingredient-new-pepper"],
+              "optional": true,
+              "start": 222,
+              "status": "resolved",
+              "usage": "optional"
+            }
+          ],
+          "status": "partial",
+          "version": 1
+        },
+        "text": "Bring to a gentle simmer and cook uncovered for 20-25 minutes, stirring now and then, until the aubergine is silky and the sauce has reduced to a rich, spoonable stew. Stir in the lemon juice, taste, and add more salt and pepper if needed.",
+        "timerCues": [
+          {
+            "durationSeconds": 1200,
+            "id": "timer-843b56e50af19ebc",
+            "label": "Simmer tagine and check"
+          }
+        ]
+      },
+      {
+        "group": "Couscous",
+        "id": "step-6a4788e7aa9055ee",
+        "ingredientMapping": {
+          "hasFixedAmounts": true,
+          "inputSignature": "105801d8-b7f7825a-3441:step-6a4788e7aa9055ee",
+          "origin": "deterministic",
+          "references": [
+            {
+              "end": 60,
+              "ingredientIds": ["ingredient-c2d4aab4f4ec9a9c"],
+              "optional": false,
+              "start": 52,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 117,
+              "ingredientIds": ["ingredient-884332f055fdfbb0"],
+              "optional": false,
+              "start": 110,
+              "status": "resolved",
+              "usage": "instruction_amount"
+            },
+            {
+              "end": 134,
+              "ingredientIds": ["ingredient-new-salt"],
+              "optional": false,
+              "start": 130,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 145,
+              "ingredientIds": ["ingredient-new-pepper"],
+              "optional": false,
+              "start": 139,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 168,
+              "ingredientIds": ["ingredient-new-water"],
+              "optional": false,
+              "start": 155,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 290,
+              "ingredientIds": ["ingredient-884332f055fdfbb0"],
+              "optional": false,
+              "start": 283,
+              "status": "resolved",
+              "usage": "remaining"
+            }
+          ],
+          "status": "complete",
+          "version": 1
+        },
+        "text": "About 5 minutes before the tagine is ready, put the couscous in a medium heatproof bowl with half the chopped parsley, a pinch of salt and pepper, and the boiling water. Cover tightly with a plate or lid and leave for 5 minutes, then fluff with a fork and fold through the remaining parsley.",
+        "timerCues": [
+          {
+            "durationSeconds": 300,
+            "id": "timer-1d3431030342ed9a",
+            "label": "Covered couscous stand"
+          }
+        ]
+      },
+      {
+        "group": "Serve",
+        "id": "step-new-serve",
+        "ingredientMapping": {
+          "hasFixedAmounts": true,
+          "inputSignature": "105801d8-b7f7825a-3441:step-new-serve",
+          "origin": "deterministic",
+          "references": [
+            {
+              "end": 24,
+              "ingredientIds": ["ingredient-c2d4aab4f4ec9a9c"],
+              "optional": false,
+              "start": 16,
+              "status": "ambiguous",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 59,
+              "ingredientIds": ["ingredient-a0f70fe632d960bf"],
+              "optional": false,
+              "start": 50,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 72,
+              "ingredientIds": ["ingredient-311261719e1f0043"],
+              "optional": false,
+              "start": 64,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 105,
+              "ingredientIds": ["ingredient-new-lemon"],
+              "optional": false,
+              "start": 100,
+              "status": "ambiguous",
+              "usage": "recipe_total"
+            }
+          ],
+          "status": "partial",
+          "version": 1
+        },
+        "text": "Spoon the herby couscous into bowls, top with the aubergine and chickpea tagine, and serve with the lemon wedges alongside."
+      }
+    ],
+    "title": "Aubergine and Chickpea Tagine with Herby Couscous",
+    "version": 2
+  },
+  {
+    "allergenIds": ["garlic"],
+    "cookMinutes": 35,
+    "costBand": "standard",
+    "description": "A hearty beef mince chilli with kidney beans, peppers and tomatoes, served over fluffy white rice for an easy family dinner.",
+    "id": "ai-kn7drbntewrgrc6xh3cs5sy3qs8gm9k6",
+    "imageSrc": "https://moonlit-perch-843.convex.cloud/api/storage/dec6f25a-27cb-441d-b28d-f25284e72500",
+    "ingredients": [
+      {
+        "id": "ing_rice",
+        "name": "long-grain white rice",
+        "quantity": "300",
+        "shoppingCategory": "pantry",
+        "unit": "g"
+      },
+      {
+        "id": "ing_oil",
+        "name": "rapeseed oil",
+        "quantity": "1",
+        "shoppingCategory": "pantry",
+        "unit": "tbsp"
+      },
+      {
+        "id": "ing_beef",
+        "name": "beef mince",
+        "note": "5% or 10% fat",
+        "quantity": "500",
+        "shoppingCategory": "meat_and_fish",
+        "unit": "g"
+      },
+      {
+        "id": "ing_onion",
+        "name": "onion",
+        "note": "large, about 180g, finely chopped",
+        "quantity": "1",
+        "shoppingCategory": "fruit_and_veg"
+      },
+      {
+        "id": "ing_pepper",
+        "name": "red pepper",
+        "note": "deseeded and diced into 1cm pieces",
+        "quantity": "1",
+        "shoppingCategory": "fruit_and_veg"
+      },
+      {
+        "id": "ing_garlic",
+        "name": "garlic",
+        "note": "finely chopped",
+        "quantity": "3",
+        "shoppingCategory": "fruit_and_veg",
+        "unit": "cloves"
+      },
+      {
+        "id": "ing_tomato_puree",
+        "name": "tomato pur\u00e9e",
+        "quantity": "2",
+        "shoppingCategory": "pantry",
+        "unit": "tbsp"
+      },
+      {
+        "id": "ing_cumin",
+        "name": "ground cumin",
+        "quantity": "1",
+        "shoppingCategory": "pantry",
+        "unit": "tbsp"
+      },
+      {
+        "id": "ing_paprika",
+        "name": "smoked paprika",
+        "quantity": "2",
+        "shoppingCategory": "pantry",
+        "unit": "tsp"
+      },
+      {
+        "id": "ing_chilli_powder",
+        "name": "mild chilli powder",
+        "quantity": "1 1/2",
+        "shoppingCategory": "pantry",
+        "unit": "tsp"
+      },
+      {
+        "id": "ing_oregano",
+        "name": "dried oregano",
+        "quantity": "1",
+        "shoppingCategory": "pantry",
+        "unit": "tsp"
+      },
+      {
+        "id": "ing_tomatoes",
+        "name": "chopped tomatoes",
+        "quantity": "1",
+        "shoppingCategory": "pantry",
+        "unit": "x 400g tin"
+      },
+      {
+        "id": "ing_stock",
+        "name": "beef stock",
+        "note": "made with 1 stock cube",
+        "quantity": "250",
+        "shoppingCategory": "pantry",
+        "unit": "ml"
+      },
+      {
+        "id": "ing_worcestershire",
+        "name": "Worcestershire sauce",
+        "quantity": "2",
+        "shoppingCategory": "pantry",
+        "unit": "tsp"
+      },
+      {
+        "id": "ing_beans",
+        "name": "kidney beans",
+        "note": "drained and rinsed, about 240g drained weight",
+        "quantity": "1",
+        "shoppingCategory": "pantry",
+        "unit": "x 400g tin"
+      },
+      {
+        "id": "ing_salt",
+        "name": "fine salt",
+        "quantity": "to taste",
+        "shoppingCategory": "pantry"
+      },
+      {
+        "id": "ing_pepper_black",
+        "name": "black pepper",
+        "quantity": "to taste",
+        "shoppingCategory": "pantry"
+      }
+    ],
+    "notes": [
+      {
+        "id": "note_1",
+        "text": "For a hotter chilli, add an extra 1/2 teaspoon chilli powder with the spices."
+      },
+      {
+        "id": "note_2",
+        "text": "Leftovers keep well for up to 2 days in the fridge or can be frozen. Cool promptly, chill within 2 hours, and reheat until piping hot throughout."
+      }
+    ],
+    "position": 118,
+    "possibleAllergenIds": ["fish", "celery"],
+    "prepMinutes": 15,
+    "proteinCategory": "beef",
+    "servingScaling": "source_only",
+    "servings": 4,
+    "slug": "classic-chilli-con-carne-with-rice",
+    "steps": [
+      {
+        "id": "step_1",
+        "ingredientMapping": {
+          "hasFixedAmounts": true,
+          "inputSignature": "c08a4c39-51ab5739-3701:step_1",
+          "origin": "deterministic",
+          "references": [
+            {
+              "end": 69,
+              "ingredientIds": ["ing_beef"],
+              "optional": false,
+              "start": 59,
+              "status": "resolved",
+              "usage": "recipe_total"
+            }
+          ],
+          "status": "complete",
+          "version": 1
+        },
+        "text": "Prepare all the ingredients before you start. Keep the raw beef mince and anything that has touched it away from ready-to-eat ingredients, and wash your hands after handling the meat."
+      },
+      {
+        "id": "step_2",
+        "ingredientMapping": {
+          "hasFixedAmounts": true,
+          "inputSignature": "c08a4c39-51ab5739-3701:step_2",
+          "origin": "deterministic",
+          "references": [
+            {
+              "end": 12,
+              "ingredientIds": ["ing_rice"],
+              "optional": false,
+              "start": 8,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 128,
+              "ingredientIds": ["ing_salt"],
+              "optional": false,
+              "start": 124,
+              "status": "resolved",
+              "usage": "recipe_total"
+            }
+          ],
+          "status": "complete",
+          "version": 1
+        },
+        "text": "Put the rice in a sieve and rinse briefly under cold water. Tip into a medium saucepan with 600ml cold water and a pinch of salt. Bring to the boil, cover with a tight-fitting lid, then turn the heat to low and cook for 12 minutes. Take off the heat and leave covered for 10 minutes to steam while you finish the chilli.",
+        "timerCues": [
+          {
+            "durationSeconds": 720,
+            "id": "timer-backfill-2-1",
+            "label": "Cook"
+          },
+          {
+            "durationSeconds": 600,
+            "id": "timer-backfill-2-2",
+            "label": "Leave"
+          }
+        ]
+      },
+      {
+        "id": "step_3",
+        "ingredientMapping": {
+          "hasFixedAmounts": true,
+          "inputSignature": "c08a4c39-51ab5739-3701:step_3",
+          "origin": "deterministic",
+          "references": [
+            {
+              "end": 110,
+              "ingredientIds": ["ing_oil"],
+              "optional": false,
+              "start": 107,
+              "status": "resolved",
+              "usage": "instruction_amount"
+            },
+            {
+              "end": 127,
+              "ingredientIds": ["ing_beef"],
+              "optional": false,
+              "start": 123,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 145,
+              "ingredientIds": ["ing_salt"],
+              "optional": false,
+              "start": 141,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 156,
+              "ingredientIds": ["ing_pepper", "ing_pepper_black"],
+              "optional": false,
+              "start": 150,
+              "status": "ambiguous",
+              "usage": "recipe_total"
+            }
+          ],
+          "status": "partial",
+          "version": 1
+        },
+        "text": "Meanwhile, heat a large deep frying pan or shallow casserole over medium-high heat. Add 2 teaspoons of the oil. Season the beef lightly with salt and pepper, then add it to the pan. Cook for 6 to 8 minutes, breaking it up with a wooden spoon, until well browned and any released liquid has mostly evaporated. If your pan is small, brown the mince in 2 batches so it does not steam.",
+        "timerCues": [
+          {
+            "durationSeconds": 360,
+            "id": "timer-backfill-3-1",
+            "label": "Check cook"
+          }
+        ]
+      },
+      {
+        "id": "step_4",
+        "ingredientMapping": {
+          "hasFixedAmounts": true,
+          "inputSignature": "c08a4c39-51ab5739-3701:step_4",
+          "origin": "deterministic",
+          "references": [
+            {
+              "end": 13,
+              "ingredientIds": ["ing_beef"],
+              "optional": false,
+              "start": 9,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 62,
+              "ingredientIds": ["ing_oil"],
+              "optional": false,
+              "start": 59,
+              "status": "resolved",
+              "usage": "remaining"
+            },
+            {
+              "end": 77,
+              "ingredientIds": ["ing_onion"],
+              "optional": false,
+              "start": 72,
+              "status": "resolved",
+              "usage": "whole"
+            },
+            {
+              "end": 92,
+              "ingredientIds": ["ing_pepper"],
+              "optional": false,
+              "start": 82,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 189,
+              "ingredientIds": ["ing_garlic"],
+              "optional": false,
+              "start": 183,
+              "status": "resolved",
+              "usage": "whole"
+            },
+            {
+              "end": 203,
+              "ingredientIds": ["ing_tomato_puree"],
+              "optional": false,
+              "start": 191,
+              "status": "resolved",
+              "usage": "whole"
+            },
+            {
+              "end": 210,
+              "ingredientIds": ["ing_cumin"],
+              "optional": false,
+              "start": 205,
+              "status": "resolved",
+              "usage": "whole"
+            },
+            {
+              "end": 226,
+              "ingredientIds": ["ing_paprika"],
+              "optional": false,
+              "start": 212,
+              "status": "resolved",
+              "usage": "whole"
+            },
+            {
+              "end": 253,
+              "ingredientIds": ["ing_oregano"],
+              "optional": false,
+              "start": 246,
+              "status": "resolved",
+              "usage": "whole"
+            }
+          ],
+          "status": "complete",
+          "version": 1
+        },
+        "text": "Push the beef to one side of the pan and add the remaining oil. Add the onion and red pepper and cook for 5 to 6 minutes over medium heat, stirring often, until softened. Stir in the garlic, tomato pur\u00e9e, cumin, smoked paprika, chilli powder and oregano, and cook for 1 minute more until fragrant.",
+        "timerCues": [
+          {
+            "durationSeconds": 300,
+            "id": "timer-backfill-4-1",
+            "label": "Check cook"
+          },
+          {
+            "durationSeconds": 60,
+            "id": "timer-backfill-4-2",
+            "label": "Cook"
+          }
+        ]
+      },
+      {
+        "id": "step_5",
+        "ingredientMapping": {
+          "hasFixedAmounts": true,
+          "inputSignature": "c08a4c39-51ab5739-3701:step_5",
+          "origin": "deterministic",
+          "references": [
+            {
+              "end": 28,
+              "ingredientIds": ["ing_tomatoes"],
+              "optional": false,
+              "start": 12,
+              "status": "resolved",
+              "usage": "whole"
+            },
+            {
+              "end": 43,
+              "ingredientIds": ["ing_stock"],
+              "optional": false,
+              "start": 33,
+              "status": "resolved",
+              "usage": "whole"
+            },
+            {
+              "end": 78,
+              "ingredientIds": ["ing_worcestershire"],
+              "optional": false,
+              "start": 58,
+              "status": "resolved",
+              "usage": "whole"
+            },
+            {
+              "end": 95,
+              "ingredientIds": ["ing_beans"],
+              "optional": false,
+              "start": 83,
+              "status": "resolved",
+              "usage": "whole"
+            }
+          ],
+          "status": "partial",
+          "version": 1
+        },
+        "text": "Pour in the chopped tomatoes and beef stock, then add the Worcestershire sauce and kidney beans. Stir well, scraping up anything stuck to the bottom of the pan. Bring to a gentle boil, then reduce to a steady simmer and cook uncovered for 15 to 18 minutes, stirring occasionally, until the sauce has thickened and the peppers are tender.",
+        "timerCues": [
+          {
+            "durationSeconds": 900,
+            "id": "timer-backfill-5-1",
+            "label": "Check cook"
+          }
+        ]
+      },
+      {
+        "id": "step_6",
+        "ingredientMapping": {
+          "hasFixedAmounts": true,
+          "inputSignature": "c08a4c39-51ab5739-3701:step_6",
+          "origin": "deterministic",
+          "references": [
+            {
+              "end": 31,
+              "ingredientIds": ["ing_salt"],
+              "optional": false,
+              "start": 27,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 42,
+              "ingredientIds": ["ing_pepper", "ing_pepper_black"],
+              "optional": false,
+              "start": 36,
+              "status": "ambiguous",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 149,
+              "ingredientIds": ["ing_beef"],
+              "optional": false,
+              "start": 145,
+              "status": "ambiguous",
+              "usage": "recipe_total"
+            }
+          ],
+          "status": "partial",
+          "version": 1
+        },
+        "text": "Taste and season with more salt and pepper as needed. The chilli should be piping hot all the way through; for a proper safety check with minced beef, a clean probe thermometer inserted into the centre of the chilli should read 75\u00b0C for at least 30 seconds."
+      },
+      {
+        "id": "step_7",
+        "ingredientMapping": {
+          "hasFixedAmounts": true,
+          "inputSignature": "c08a4c39-51ab5739-3701:step_7",
+          "origin": "deterministic",
+          "references": [
+            {
+              "end": 14,
+              "ingredientIds": ["ing_rice"],
+              "optional": false,
+              "start": 10,
+              "status": "resolved",
+              "usage": "recipe_total"
+            },
+            {
+              "end": 42,
+              "ingredientIds": ["ing_rice"],
+              "optional": false,
+              "start": 38,
+              "status": "resolved",
+              "usage": "recipe_total"
+            }
+          ],
+          "status": "complete",
+          "version": 1
+        },
+        "text": "Fluff the rice with a fork. Spoon the rice into bowls and serve the chilli over the top."
+      }
+    ],
+    "title": "Classic Chilli Con Carne with Rice",
+    "version": 2
+  }
+]

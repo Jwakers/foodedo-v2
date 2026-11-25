@@ -252,3 +252,51 @@ test("renders Unicode fractions and retains garlic clove units", () => {
     ).toBe(expected);
   }
 });
+
+for (const [quantity, unit, expected] of [
+  ["2", "clove", "2 cloves"],
+  ["1", "clove", "1 clove"],
+  ["2", "head", "2 heads"],
+  ["2", "bunch", "2 bunches"],
+  ["0.25", "tsp", "¼ tsp"],
+  ["0.5", "tsp", "½ tsp"],
+  ["0.75", "tbsp", "¾ tbsp"],
+  ["1.5", "tsp", "1½ tsp"],
+  ["0.5", "", "½"],
+  ["½", "tsp", "½ tsp"],
+  ["1½", "tsp", "1½ tsp"],
+  ["1 1/2", "tsp", "1½ tsp"],
+  ["0.5", "g", "0.5 g"],
+  ["1", "400 g can", "1 x 400 g can"],
+  ["2", "400 g can", "2 x 400 g cans"],
+  ["1 x 400g", "tin", "1 x 400g tin"],
+]) {
+  test(`displays ${quantity} ${unit} as ${expected} without changing ingredient data`, () => {
+    const ingredient = {
+      id: "display-only",
+      name: "garlic",
+      shoppingCategory: "pantry" as const,
+      quantity,
+      unit,
+      amountText: `${quantity} ${unit}`.trim(),
+    };
+    const original = structuredClone(ingredient);
+    expect(formatIngredientAmount(ingredient)).toBe(expected);
+    expect(ingredient).toEqual(original);
+  });
+}
+
+test("count-unit wording includes the unchanged ingredient name", () => {
+  for (const quantity of ["1", "2"]) {
+    const line = {
+      id: "garlic",
+      name: "garlic",
+      quantity,
+      unit: "clove",
+      shoppingCategory: "fruit_and_veg" as const,
+    };
+    expect(
+      `${formatIngredientAmount(line)} ${formatIngredientName(line)}`,
+    ).toBe(`${quantity} ${quantity === "1" ? "clove" : "cloves"} garlic`);
+  }
+});

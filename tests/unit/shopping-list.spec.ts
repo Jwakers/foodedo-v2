@@ -469,3 +469,45 @@ test("mapped plurals use singular display for one whole item and leave unknown n
     expect(item.displayName).toBe(expected);
   }
 });
+
+test("Unicode display fractions preserve shopping quantity aggregation", () => {
+  const [item] = deriveShoppingListItems([
+    {
+      recipeId: "fractional-spoons",
+      title: "Spiced dinner",
+      ingredients: ["0.5", "1.5"].map((quantity, index) => ({
+        id: String(index),
+        name: "cumin",
+        quantity,
+        unit: "tsp",
+        shoppingCategory: "pantry" as const,
+      })),
+    },
+  ]);
+  expect(item.displayName).toBe("2 tsp cumin");
+  expect(item.sources.map((source) => source.amount)).toEqual([
+    "½ tsp",
+    "1½ tsp",
+  ]);
+});
+
+test("sized can display plurals preserve aggregation across one and two cans", () => {
+  const [item] = deriveShoppingListItems([
+    {
+      recipeId: "cans",
+      title: "Tomato dinner",
+      ingredients: ["1", "2"].map((quantity, index) => ({
+        id: String(index),
+        name: "chopped tomatoes",
+        quantity,
+        unit: "400 g can",
+        shoppingCategory: "pantry" as const,
+      })),
+    },
+  ]);
+  expect(item.displayName).toBe("3 x 400 g cans chopped tomatoes");
+  expect(item.sources.map((source) => source.amount)).toEqual([
+    "1 x 400 g can",
+    "2 x 400 g cans",
+  ]);
+});

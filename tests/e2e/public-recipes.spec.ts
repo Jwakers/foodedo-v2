@@ -294,3 +294,45 @@ test("recipe cross-links render without JavaScript and vary between pages", asyn
     await context.close();
   }
 });
+
+for (const [slug, lines] of [
+  [
+    "chicken-shawarma-wraps",
+    ["2 cloves garlic", "½ tsp ground turmeric", "2 tomatoes"],
+  ],
+  [
+    "aubergine-and-chickpea-tagine-with-herby-couscous",
+    [
+      "3 cloves garlic",
+      "1½ tsp ground cumin",
+      "½ tsp ground cinnamon",
+      "1 x 400 g can chopped tomatoes",
+    ],
+  ],
+  [
+    "classic-chilli-con-carne-with-rice",
+    [
+      "3 cloves garlic",
+      "1½ tsp mild chilli powder",
+      "1 x 400g tin chopped tomatoes",
+    ],
+  ],
+] as const) {
+  test(`${slug} uses consistent ingredient wording in the page and JSON-LD`, async ({
+    page,
+  }) => {
+    await page.goto(`/recipes/${slug}`);
+    const text = (await page.locator("main").innerText()).replace(/\s+/g, " ");
+    const data = JSON.parse(
+      (await page.locator('script[type="application/ld+json"]').textContent())!,
+    );
+    for (const line of lines) {
+      expect(text).toContain(line);
+      expect(
+        data.recipeIngredient.some((ingredient: string) =>
+          ingredient.startsWith(line),
+        ),
+      ).toBe(true);
+    }
+  });
+}

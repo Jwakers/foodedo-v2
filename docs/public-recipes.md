@@ -6,13 +6,13 @@ Web and iOS use the existing Recipes interface. There is one list at `/recipes`;
 
 The server-only adapter in `src/features/public-recipes/catalogue.server.ts` reads the existing public V2 Convex queries without credentials or backend writes. It caches decoded successes using Next's `unstable_cache` and deduplicates render-local reads using React `cache`. Cache Components remains disabled for the shared static-export architecture. Each uncached read creates a fresh unauthenticated SDK client with an uncached transport and 15-second timeout. Cache keys include the deployment and, for details, the slug.
 
-| Surface                                   | Lifetime                                                        |
-| ----------------------------------------- | --------------------------------------------------------------- |
-| Published detail data and web recipe page | 24 hours (86,400 seconds)                                       |
-| Published catalogue listing data          | 30 minutes (1,800 seconds)                                      |
-| Web `/recipes?page=n` HTML                | Request-time rendering from cached public data                  |
-| Combined web sitemap                      | 60 seconds; recipe entries use the same 30-minute listing cache |
-| Blog pages and CMS reads                  | Existing 60 seconds                                             |
+| Surface                                   | Lifetime                                                             |
+| ----------------------------------------- | -------------------------------------------------------------------- |
+| Published detail data and web recipe page | 24 hours (86,400 seconds)                                            |
+| Published catalogue listing data          | 30 minutes (1,800 seconds)                                           |
+| Web `/recipes?page=n` HTML                | Request-time rendering from cached public data                       |
+| Combined web sitemap                      | Request time; Sanity data 60 seconds, recipe listing data 30 minutes |
+| Blog pages and CMS reads                  | Existing 60 seconds                                                  |
 
 Known published recipes prebuild. Unbuilt slugs generate and cache on first request; the direct detail lookup never gates on directory/build-time membership. Negative results expire after 24 hours. Refreshes are demand-driven, not scheduled jobs: a triggering request may receive stale output while regeneration completes. A successful null establishes absence; failures remain errors. Failed revalidation retains successful cached content.
 
@@ -43,3 +43,5 @@ Public catalogue markup uses `recipeCategory: "Dinner"`, matching the evening-me
 - `node scripts/test-public-recipes-cache.mjs` advances both clocks used by an isolated Next production server, mocks source reads and restores affected build artifacts afterward. It verifies new-path MISS → HIT, one shared listing read for directory/sitemap after 30 minutes, detail retention before 24 hours, later detail refresh and negative-cache recovery, and outage behavior. CI runs it after the web build. No production data is changed.
 
 Run formatting, lint, typecheck, unit/backend/rendering tests, the browser suite and both production builds before review.
+
+Ingredient wording is presentation only: count units pluralise above one using the shared shopping-list rule, spoon/count decimal quarters become Unicode fractions, and unmarked sized cans/tins gain `x` between count and package size. Existing authored fractions and `x 400g tin` wording remain intact; metric decimal weights/volumes remain unchanged. Recipe JSON-LD uses the same formatted ingredient name and amount as the page. No stored recipe quantity, ingredient identity or revision is changed. Regression fixtures cover Chicken Shawarma Pitta Wraps, Aubergine and Chickpea Tagine with Herby Couscous, and Classic Chilli Con Carne with Rice.

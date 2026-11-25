@@ -4,6 +4,7 @@ import type { CatalogueMeal } from "@/lib/domain/recipes";
 import {
   formatIngredientAmount,
   formatIngredientNote,
+  formatIngredientName,
 } from "@/lib/domain/recipe-display";
 import { siteUrl } from "@/lib/seo/site-url";
 import { publicRecipePath } from "@/lib/routing/recipes";
@@ -94,7 +95,7 @@ export function recipeStructuredData(
       const note = formatIngredientNote(ingredient);
       return [
         amount === "—" ? undefined : amount,
-        ingredient.name,
+        formatIngredientName(ingredient),
         note ? `(${note})` : undefined,
       ]
         .filter(Boolean)

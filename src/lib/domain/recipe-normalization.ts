@@ -1,3 +1,5 @@
+import { formatCountUnit, parseDisplayQuantity } from "./ingredient-amounts";
+
 const fraction = String.raw`(?:\d+\s+)?(?:\d+\/\d+|[¼½¾⅓⅔⅛⅜⅝⅞]|\d+(?:\.\d+)?)`;
 const unit = String.raw`(?:kg|g|mg|ml|l|oz|lb|tbsp|tsp|tablespoons?|teaspoons?|cups?|cloves?|cans?|tins?|packets?|bunch(?:es)?|handfuls?|slices?)`;
 
@@ -147,7 +149,9 @@ export function normaliseImportedDisplayAmount(
   }
 
   if (!amount && structuredAmount) amount = structuredAmount;
-  return amount ? normaliseImportedAmountText(amount) : undefined;
+  return amount
+    ? formatDisplayAmount(normaliseImportedAmountText(amount))
+    : undefined;
 }
 
 function cutBeforeIngredientPart(value: string, part?: string | null) {
@@ -165,4 +169,40 @@ function cutBeforeIngredientPart(value: string, part?: string | null) {
 
 function cleanImportedText(value: string) {
   return value.normalize("NFKC").replace(/\s+/g, " ").trim();
+}
+
+/** Presentation only: never used to rewrite stored quantities or source text. */
+function formatDisplayAmount(amount: string) {
+  // A package size is not another count: “1 400 g can” → “1 x 400 g can”.
+  amount = amount.replace(
+    /^(\d+)\s+(\d+(?:\.\d+)?\s*(?:kg|g|ml|l)\s+(?:cans?|tins?|packets?|packs?))$/i,
+    "$1 x $2",
+  );
+  const countUnit =
+    /^(.*?)(clove|can|tin|head|packet|handful|slice|piece|pack|bunch)$/i.exec(
+      amount,
+    );
+  if (countUnit) {
+    // For sized packages, pluralise from the package count, not its weight.
+    const countText = countUnit[1].trim().split(/\s+[x×]\s+/i)[0];
+    const counts = countText
+      .split(/\s*(?:[–—-]|\bto\b)\s*/i)
+      .map(parseDisplayQuantity);
+    if (counts.every((value) => value !== null)) {
+      amount =
+        countUnit[1] +
+        formatCountUnit(countUnit[2], Math.max(...(counts as number[])));
+    }
+  }
+  // Metric weights/volumes and arbitrary prose retain their authored decimals.
+  const fractionFriendly =
+    /^(?:\d+(?:\.\d+)?|[¼½¾⅓⅔⅛⅜⅝⅞]|\d+[¼½¾⅓⅔⅛⅜⅝⅞])(?:\s*(?:[–—-]|to)\s*(?:\d+(?:\.\d+)?|[¼½¾⅓⅔⅛⅜⅝⅞]))?(?:\s+(?:tsp|tbsp|teaspoons?|tablespoons?|cloves?|cans?|tins?|heads?|packets?|handfuls?|slices?|pieces?|packs?|bunch(?:es)?|whole))?$/i;
+  if (fractionFriendly.test(amount)) {
+    amount = amount.replace(
+      /\b(\d+)\.(25|5|75)\b/g,
+      (_, whole: string, part: string) =>
+        `${whole === "0" ? "" : whole}${({ "25": "¼", "5": "½", "75": "¾" } as Record<string, string>)[part]}`,
+    );
+  }
+  return amount;
 }

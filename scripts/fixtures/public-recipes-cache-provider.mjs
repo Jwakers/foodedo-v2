@@ -21,7 +21,13 @@ globalThis.fetch = async function (input, init) {
       : input.url,
   );
   if (url.hostname.endsWith(".api.sanity.io")) {
-    return Response.json({ result: [] });
+    const state = readState();
+    const posts = state.blogPosts ?? [];
+    const slugParameter = url.searchParams.get("$slug");
+    const result = slugParameter
+      ? (posts.find((post) => post.slug === JSON.parse(slugParameter)) ?? null)
+      : posts;
+    return Response.json({ result });
   }
   if (url.pathname === "/api/query" && init?.body) {
     const query = JSON.parse(init.body);

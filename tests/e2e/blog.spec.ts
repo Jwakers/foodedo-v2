@@ -26,13 +26,12 @@ test("merged and removed posts permanently redirect to working destinations", as
   }
 });
 
-test("serves the index, articles and sitemap from the full route cache", async ({
+test("serves the index and articles from the full route cache", async ({
   request,
 }) => {
   for (const route of [
     "/blog",
     "/blog/how-to-build-a-weekly-meal-plan-in-15-minutes",
-    "/sitemap.xml",
   ]) {
     await expect
       .poll(

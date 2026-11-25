@@ -140,3 +140,49 @@ test("social previews use a compact recipe-specific JPEG while schema keeps the 
   expect(recipeStructuredData(withImage).image).toBe(withImage.imageSrc);
   expect(recipeMetadata(recipe).openGraph).toMatchObject({ images: undefined });
 });
+
+test("structured data shares the page's counted ingredient plurals and fractions", () => {
+  const ingredients = [
+    {
+      id: "tomato",
+      name: "tomato",
+      quantity: "2",
+      shoppingCategory: "fruit_and_veg" as const,
+    },
+    {
+      id: "lime",
+      name: "lime",
+      quantity: "2",
+      shoppingCategory: "fruit_and_veg" as const,
+    },
+    {
+      id: "courgette",
+      name: "courgette",
+      quantity: "2",
+      shoppingCategory: "fruit_and_veg" as const,
+    },
+    {
+      id: "spice",
+      name: "cumin",
+      quantity: "0.5",
+      unit: "tsp",
+      shoppingCategory: "pantry" as const,
+    },
+    {
+      id: "can",
+      name: "chopped tomatoes",
+      quantity: "1",
+      unit: "400 g can",
+      shoppingCategory: "pantry" as const,
+    },
+  ];
+  expect(
+    recipeStructuredData({ ...recipe, ingredients }).recipeIngredient,
+  ).toEqual([
+    "2 tomatoes",
+    "2 limes",
+    "2 courgettes",
+    "½ tsp cumin",
+    "1 x 400 g can chopped tomatoes",
+  ]);
+});

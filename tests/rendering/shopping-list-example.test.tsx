@@ -76,6 +76,7 @@ test("the example provides recipe links and all source details in its HTML", () 
   expect(html).toContain("Check your cupboards");
   expect(html).toContain("1 tbsp · Tofu Stir-Fry");
   expect(html).toContain("15 ml · Teriyaki Salmon");
+  expect(html).toContain("2 cloves, finely grated or minced");
 });
 
 test("local meal-planning guides render links to the reviewed public recipes", () => {
