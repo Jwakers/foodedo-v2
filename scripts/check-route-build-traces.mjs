@@ -1,16 +1,20 @@
 import assert from "node:assert/strict";
-import { lstat, readFile } from "node:fs/promises";
+import { lstat, readFile, readdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
 // next build can succeed with missing trace entries that Vercel later fails to package.
-// Check web-only handlers with standard route.js entrypoints: custom extensions
-// can make Next trace a client-reference manifest that it never generates.
-const routes = [
-  "api/product-events/[...path]",
-  "(product)/recipes/[slug]/social-image",
-];
-for (const route of routes) {
-  const tracePath = resolve(`.next/server/app/${route}/route.js.nft.json`);
+// Check every compiled route handler so newly added endpoints cannot bypass this guard.
+async function routeTraces(directory) {
+  const traces = [];
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const file = resolve(directory, entry.name);
+    if (entry.isDirectory()) traces.push(...(await routeTraces(file)));
+    else if (entry.name === "route.js.nft.json") traces.push(file);
+  }
+  return traces;
+}
+for (const tracePath of await routeTraces(resolve(".next/server/app"))) {
+  const route = dirname(tracePath);
   const { files } = JSON.parse(await readFile(tracePath, "utf8"));
   const missing = (
     await Promise.all(

@@ -2,7 +2,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 const { revalidatePath } = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath }));
-import { POST } from "../../src/app/api/sanity/revalidate/route.web";
+import { POST } from "../../src/features/blog/revalidate.server";
 
 afterEach(() => {
   vi.unstubAllEnvs();
