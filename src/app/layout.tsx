@@ -33,6 +33,9 @@ export const metadata: Metadata = {
   description:
     "A decision-making engine for food. Foodedo should think so you don't have to.",
   applicationName: "Foodedo",
+  other: {
+    "p:domain_verify": "142600793280ce98714100551ee49681",
+  },
   appleWebApp: {
     capable: true,
     title: "Foodedo",
