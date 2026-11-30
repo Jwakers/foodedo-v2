@@ -1,4 +1,7 @@
+import { recipeSelectionKey } from "../mealSelection";
 import type { Infer } from "convex/values";
+import { recipeIngredientNames } from "../../../src/lib/domain/ingredient-helpers";
+import { reusableIngredientLines } from "../../../src/lib/domain/ingredient-reuse";
 import { mealPlanViewValidator } from "./contracts";
 import { recipeAllergyEvidence } from "../../../src/lib/domain/allergies";
 import { recipeServingScaling } from "../../../src/lib/domain/ingredient-scaling";
@@ -59,6 +62,10 @@ export async function buildMealPlanView(
         date: mealSlot.date,
         recipeId: recipe._id,
         isAvailable: true,
+        planningKey: recipeSelectionKey(recipe),
+        ingredientNames: recipeIngredientNames(recipe.ingredients),
+        reuseIngredients: reusableIngredientLines(recipe.ingredients),
+        proteinCategory: recipe.proteinCategory,
         ...recipeAllergyEvidence(recipe),
         catalogueMealId:
           recipe.source.type === "catalogue"
@@ -89,6 +96,7 @@ export async function buildMealPlanView(
 
   return {
     _id: mealPlan._id,
+    ingredientsToUse: mealPlan.ingredientsToUse,
     startDate: mealPlan.startDate,
     endDate: mealPlan.endDate,
     servings: mealPlan.servings ?? defaultPlanServings,

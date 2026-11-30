@@ -1,0 +1,121 @@
+import { expect, test } from "../helpers/fixture-test";
+import {
+  buildBrowserFixture,
+  productionStylesheet,
+} from "../helpers/browser-fixture";
+import path from "node:path";
+let javascript = "",
+  stylesheet = "";
+test.beforeAll(async () => {
+  stylesheet = productionStylesheet();
+  const root = path.resolve("tests/browser-fixtures/ingredient-shopping");
+  javascript = await buildBrowserFixture({
+    entry: path.join(root, "entry.tsx"),
+    name: "IngredientShoppingFixture",
+    define: {
+      "process.env.NODE_ENV": JSON.stringify("production"),
+      "process.env": "{}",
+    },
+    resolve: {
+      alias: {
+        "./use-shopping-list-selection": path.join(root, "selection.ts"),
+        "./use-shopping-list-preparation": path.join(root, "preparation.ts"),
+        "./household-context": path.join(root, "household.ts"),
+        "@/features/shop/use-shopping-list-selection": path.join(
+          root,
+          "selection.ts",
+        ),
+        "@/features/shop/use-shopping-list-preparation": path.join(
+          root,
+          "preparation.ts",
+        ),
+        "@/features/household/household-context": path.join(
+          root,
+          "household.ts",
+        ),
+        "convex/react": path.join(root, "convex.ts"),
+        "@/features/auth/use-foodedo-auth": path.join(root, "auth.ts"),
+        "next/link": path.resolve(
+          "tests/browser-fixtures/catalogue-admin/link.tsx",
+        ),
+        "@": path.resolve("src"),
+      },
+    },
+  });
+});
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.route("https://ingredient-shopping.fixture/**", (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    return route.fulfill(
+      pathname === "/app.js"
+        ? { contentType: "application/javascript", body: javascript }
+        : pathname === "/app.css"
+          ? { contentType: "text/css", body: stylesheet }
+          : {
+              contentType: "text/html",
+              body: '<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/app.css"></head><body><div id="root"></div><script src="/app.js"></script></body></html>',
+            },
+    );
+  });
+  await page.goto("https://ingredient-shopping.fixture/");
+});
+test("on-hand ingredients keep normal checkboxes, full amounts and only between-row dividers", async ({
+  page,
+}) => {
+  const section = page.getByRole("region", { name: "You said you have" });
+  await expect(section).toBeVisible();
+  await expect(section).toContainText("250 g needed");
+  await expect(section.getByRole("checkbox")).toHaveCount(2);
+  const rows = section.locator("ul > li");
+  expect(
+    await rows
+      .first()
+      .evaluate((row) => getComputedStyle(row).borderBottomWidth),
+  ).toBe("1px");
+  expect(
+    await rows
+      .last()
+      .evaluate((row) => getComputedStyle(row).borderBottomWidth),
+  ).toBe("0px");
+  await section.locator("label").first().click();
+  await expect(page.getByText("1 of 3 picked up")).toBeVisible();
+  await page.getByRole("button", { name: "Hide checked", exact: true }).click();
+  await expect(section.getByRole("checkbox")).toHaveCount(1);
+  expect(
+    await section
+      .locator("ul > li")
+      .first()
+      .evaluate((row) => getComputedStyle(row).borderBottomWidth),
+  ).toBe("0px");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: "/private/tmp/foodedo-ingredient-shopping-implementation.png",
+    fullPage: true,
+  });
+});
+test("existing source drawer removes and restores an on-hand item without rewriting its total", async ({
+  page,
+}) => {
+  const section = page.getByRole("region", { name: "You said you have" });
+  await section
+    .getByRole("button", { name: /View details for 250 g spinach/ })
+    .click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer.getByText(/full recipe amounts/)).toBeVisible();
+  await expect(
+    drawer.getByRole("link", { name: /Chickpea curry/ }),
+  ).toBeVisible();
+  await drawer
+    .getByRole("button", { name: "Remove from list", exact: true })
+    .click();
+  await expect(drawer).not.toBeVisible();
+  await expect(section.getByRole("checkbox")).toHaveCount(1);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(section.getByRole("checkbox")).toHaveCount(2);
+  await expect(section).toContainText("250 g needed");
+});

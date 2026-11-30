@@ -47,6 +47,7 @@ function setup() {
     category: "pantry",
     detailLines: [],
     sources: [],
+    isFromIngredientsToUse: false,
     origin: "derived",
     treatment: "required",
     included: true,

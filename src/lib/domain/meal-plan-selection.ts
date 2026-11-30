@@ -1,4 +1,5 @@
 import type { ProteinCategory } from "./recipes";
+import { newlySharedIngredientKeys } from "./ingredient-reuse";
 import {
   dismissalPenalty,
   uniqueSavingMembers,
@@ -9,6 +10,8 @@ export type MealSelectionCandidate = MealPreferenceSignals & {
   key: string;
   proteinCategory: ProteinCategory;
   isSaved: boolean;
+  reuseIngredientKeys?: readonly string[];
+  ingredientKeys?: readonly string[];
 };
 
 export type RecentMealSelectionPlan = {
@@ -20,6 +23,7 @@ export type RecentMealSelectionPlan = {
 export const MAXIMUM_MEAL_SELECTION_HISTORY_PLANS = 4;
 
 export type MealSelectionRequest = {
+  ingredientsToUse?: readonly string[];
   numberOfMeals: number;
   /** Meals staying in this plan: context for scoring, not new selections. */
   retainedCandidates?: readonly MealSelectionCandidate[];
@@ -63,6 +67,36 @@ const recentPlanPenalties = [-60, -35, -20, -10] as const;
  * than coupling storage, UI, or Convex code to ranking details.
  */
 export const firstPassMealSelectionRules: readonly MealSelectionRule[] = [
+  {
+    id: "ingredients-to-use",
+    evaluate: ({ candidate, selected, request }) => {
+      const wanted = request.ingredientsToUse ?? [];
+      const matches = wanted.filter((key) =>
+        candidate.ingredientKeys?.includes(key),
+      );
+      if (matches.length === 0) return null;
+      const unused = matches.filter(
+        (key) => !selected.some((meal) => meal.ingredientKeys?.includes(key)),
+      );
+      return {
+        score:
+          Math.min(unused.length, 3) * 75 + Math.min(matches.length, 3) * 15,
+        reasonCode: "uses_ingredients_at_home",
+      };
+    },
+  },
+  {
+    id: "fresh-ingredient-reuse",
+    evaluate: ({ candidate, selected }) => {
+      const shared = newlySharedIngredientKeys(candidate, selected).length;
+      return shared > 0
+        ? {
+            score: Math.min(shared, 2) * 6,
+            reasonCode: "shares_fresh_ingredients",
+          }
+        : null;
+    },
+  },
   {
     id: "saved-preference",
     evaluate: ({ candidate, request }) =>

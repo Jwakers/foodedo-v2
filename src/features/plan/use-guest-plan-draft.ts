@@ -1,5 +1,8 @@
 "use client";
 
+import { ingredientKeysForMeal } from "@/lib/domain/ingredient-helpers";
+import { reuseIngredientKeys } from "@/lib/domain/ingredient-reuse";
+
 import { useAllergies } from "@/features/allergies/allergy-context";
 import { isAllergyEligible } from "@/lib/domain/allergies";
 import { useQuery } from "convex/react";
@@ -66,6 +69,8 @@ export function toGuestCatalogueContract(
       catalogueMealId: meal.id,
       catalogueVersion: meal.version,
       proteinCategory: meal.proteinCategory,
+      ingredientKeys: ingredientKeysForMeal(meal),
+      reuseIngredientKeys: reuseIngredientKeys(meal.reuseIngredients ?? []),
       isSaved: meal.isSaved,
       savedByMemberKeys: meal.savedByMemberKeys,
       dismissalCount: meal.dismissalCount,

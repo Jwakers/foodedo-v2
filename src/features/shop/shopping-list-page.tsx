@@ -1,5 +1,8 @@
 "use client";
 
+import { formatShoppingItemDisplayName } from "@/lib/domain/shopping-list";
+import { shoppingSourceMealCount } from "@/lib/domain/ingredient-reuse";
+
 import Link from "next/link";
 import { track } from "@/lib/analytics";
 
@@ -256,7 +259,10 @@ function ReadyShoppingListPage({
   );
   const stapleSuggestions = items.filter(
     (item) =>
-      item.deletedAt === null && item.treatment === "staple" && !item.included,
+      item.deletedAt === null &&
+      item.treatment === "staple" &&
+      !item.included &&
+      !item.isFromIngredientsToUse,
   );
   const removedItems = items
     .filter((item) => item.deletedAt !== null)
@@ -288,7 +294,7 @@ function ReadyShoppingListPage({
     setSelectedItemId(null);
     try {
       const result =
-        item.treatment === "staple"
+        item.treatment === "staple" && !item.isFromIngredientsToUse
           ? await setStapleIncluded({
               ...spaceArgs,
               itemId: item._id,
@@ -304,7 +310,7 @@ function ReadyShoppingListPage({
             onClick: () => {
               void (async () => {
                 const restored =
-                  item.treatment === "staple"
+                  item.treatment === "staple" && !item.isFromIngredientsToUse
                     ? await setStapleIncluded({
                         ...spaceArgs,
                         itemId: item._id,
@@ -313,7 +319,11 @@ function ReadyShoppingListPage({
                     : await restoreItem({ ...spaceArgs, itemId: item._id });
                 if (restored.status !== "updated")
                   throw new Error("Item unavailable");
-                if (item.treatment === "staple" && item.checked)
+                if (
+                  item.treatment === "staple" &&
+                  !item.isFromIngredientsToUse &&
+                  item.checked
+                )
                   await setItemChecked({
                     ...spaceArgs,
                     itemId: item._id,
@@ -390,9 +400,38 @@ function ReadyShoppingListPage({
           {checkedCount} of {activeItems.length} items picked up.
         </div>
 
+        {visibleItems.some((item) => item.isFromIngredientsToUse) ? (
+          <section
+            aria-labelledby="shopping-at-home"
+            className="mt-5 rounded-md bg-leaf-soft p-4"
+          >
+            <h2
+              id="shopping-at-home"
+              className="text-20 font-semibold text-ink"
+            >
+              You said you have
+            </h2>
+            <p className="mt-1 text-14 leading-5 text-graphite">
+              Full amounts needed for your meals. Buy a top-up if needed, or
+              remove an item if you have enough.
+            </p>
+            <ul className="mt-2">
+              <ShoppingItemRows
+                items={visibleItems.filter(
+                  (item) => item.isFromIngredientsToUse,
+                )}
+                onCheckedChange={handleCheckedChange}
+                onOpenItem={setSelectedItemId}
+                atHome
+              />
+            </ul>
+          </section>
+        ) : null}
+
         {categoryOrder.map((category) => {
           const categoryItems = visibleItems.filter(
-            (item) => item.category === category,
+            (item) =>
+              item.category === category && !item.isFromIngredientsToUse,
           );
           if (categoryItems.length === 0) return null;
           return (
@@ -709,51 +748,11 @@ function ShoppingCategory({
         {categoryLabels[category]}
       </h2>
       <ul>
-        {items.map((item) => (
-          <li key={item._id} className="flex h-14 border-b border-border">
-            <label className="flex h-14 min-w-0 flex-1 cursor-pointer items-center text-left">
-              <input
-                type="checkbox"
-                checked={item.checked}
-                className="peer sr-only"
-                onChange={(event) =>
-                  void onCheckedChange(item, event.currentTarget.checked)
-                }
-              />
-              <span className="flex h-14 w-12.5 shrink-0 items-center peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-2 peer-focus-visible:outline-cadmium">
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "flex size-7 items-center justify-center rounded-full border-[1.5px] transition-colors",
-                    item.checked
-                      ? "border-leaf bg-leaf text-paper"
-                      : "border-control-muted bg-paper text-transparent",
-                  )}
-                >
-                  <Check className="size-4" strokeWidth={2} />
-                </span>
-              </span>
-              <span
-                className={cn(
-                  "min-w-0 flex-1 truncate text-16 font-medium text-ink",
-                  item.checked && "text-graphite line-through",
-                )}
-              >
-                {item.displayName}
-              </span>
-            </label>
-            <Button
-              type="button"
-              variant="ghost"
-              size="rowIcon"
-              aria-label={`View details for ${item.displayName}`}
-              className="justify-end focus-visible:-outline-offset-2"
-              onClick={() => onOpenItem(item._id)}
-            >
-              <ChevronRight aria-hidden="true" className="size-4" />
-            </Button>
-          </li>
-        ))}
+        <ShoppingItemRows
+          items={items}
+          onCheckedChange={onCheckedChange}
+          onOpenItem={onOpenItem}
+        />
       </ul>
     </section>
   );
@@ -928,5 +927,97 @@ function ShoppingListUnavailable() {
         Review my week
       </ButtonLink>
     </main>
+  );
+}
+
+function ShoppingItemRows({
+  items,
+  onCheckedChange,
+  onOpenItem,
+  atHome = false,
+}: {
+  items: ShoppingItem[];
+  onCheckedChange: (
+    item: ShoppingItem,
+    checked: boolean,
+  ) => void | Promise<void>;
+  onOpenItem: (itemId: Id<"shoppingListItems">) => void;
+  atHome?: boolean;
+}) {
+  return (
+    <>
+      {items.map((item) => (
+        <li
+          key={item._id}
+          className={cn(
+            "flex min-h-14 items-center border-b border-border",
+            atHome && "last:border-b-0",
+          )}
+        >
+          <label className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center py-2 text-left">
+            <input
+              type="checkbox"
+              checked={item.checked}
+              className="peer sr-only"
+              onChange={(event) =>
+                void onCheckedChange(item, event.currentTarget.checked)
+              }
+            />
+            <span className="flex h-14 w-12.5 shrink-0 items-center peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-2 peer-focus-visible:outline-cadmium">
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "flex size-7 items-center justify-center rounded-full border-[1.5px] transition-colors",
+                  item.checked
+                    ? "border-leaf bg-leaf text-paper"
+                    : "border-control-muted bg-paper text-transparent",
+                )}
+              >
+                <Check className="size-4" strokeWidth={2} />
+              </span>
+            </span>
+            <span
+              className={cn(
+                "min-w-0 flex-1 text-16 font-medium text-ink",
+                item.checked && "text-graphite line-through",
+              )}
+            >
+              {atHome
+                ? item.name.charAt(0).toUpperCase() + item.name.slice(1)
+                : item.displayName}
+              {atHome ? (
+                <span className="mt-0.5 block text-14 font-normal leading-5 text-graphite">
+                  {formatShoppingItemDisplayName("", item.sources).trim() ||
+                    item.sources
+                      .map(
+                        (source) => source.amount || "See recipe for quantity",
+                      )
+                      .join(" + ")}{" "}
+                  needed · {shoppingSourceMealCount(item.sources)}{" "}
+                  {shoppingSourceMealCount(item.sources) === 1
+                    ? "meal"
+                    : "meals"}
+                </span>
+              ) : null}
+              {!atHome && shoppingSourceMealCount(item.sources) > 1 ? (
+                <span className="block text-12 font-normal leading-4 text-graphite">
+                  Used in {shoppingSourceMealCount(item.sources)} meals
+                </span>
+              ) : null}
+            </span>
+          </label>
+          <Button
+            type="button"
+            variant="ghost"
+            size="rowIcon"
+            aria-label={`View details for ${item.displayName}`}
+            className="justify-end focus-visible:-outline-offset-2"
+            onClick={() => onOpenItem(item._id)}
+          >
+            <ChevronRight aria-hidden="true" className="size-4" />
+          </Button>
+        </li>
+      ))}
+    </>
   );
 }

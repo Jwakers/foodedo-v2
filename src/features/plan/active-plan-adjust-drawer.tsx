@@ -1,4 +1,9 @@
 "use client";
+import { PlanIngredientEntry, PlanIngredientPicker } from "./plan-ingredients";
+import {
+  planIngredientKey,
+  type PlanIngredient,
+} from "@/lib/domain/ingredient-helpers";
 import {
   AllergyEntry,
   AllergyManagement,
@@ -8,7 +13,7 @@ import { useHouseholdSpace } from "@/features/household/household-context";
 
 import { useMutation } from "convex/react";
 import { Minus, Plus, X } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -41,6 +46,7 @@ import { countPlanDays } from "@/lib/domain/plan-display";
 type ChangeScope = "this-plan" | "future";
 
 type AdjustablePlan = {
+  ingredientsToUse?: PlanIngredient[];
   _id: string;
   startDate: string;
   endDate: string;
@@ -51,15 +57,23 @@ type AdjustablePlan = {
 export function ActivePlanAdjustDrawer({
   plan,
   disabled,
+  ingredientOptions = [],
 }: {
   plan: AdjustablePlan;
   disabled: boolean;
+  ingredientOptions?: readonly PlanIngredient[];
 }) {
   const { spaceArgs } = useHouseholdSpace();
   const allergies = useAllergies();
   const adjustActivePlan = useMutation(api.mealPlans.adjustActivePlan);
   const [open, setOpen] = useState(false);
-  const [editingAllergies, setEditingAllergies] = useState(false);
+  const [pane, setPane] = useState<"adjustments" | "allergies" | "ingredients">(
+    "adjustments",
+  );
+  const ingredientButton = useRef<HTMLButtonElement>(null);
+  const [ingredientsToUse, setIngredientsToUse] = useState(
+    plan.ingredientsToUse ?? [],
+  );
   const [reviewedPlan, setReviewedPlan] = useState(plan);
   // The form and its explanation must use the same revision as the write.
   // A partner's live edits are rejected on apply, rather than retargeting it.
@@ -77,10 +91,20 @@ export function ActivePlanAdjustDrawer({
   const [scope, setScope] = useState<ChangeScope>("this-plan");
   const [isApplying, setIsApplying] = useState(false);
 
-  const hasChanges =
+  const hasSettingChanges =
     planDays !== initialDays ||
     startDate !== baseline.startDate ||
     servings !== baseline.servings;
+  const hasChanges =
+    hasSettingChanges ||
+    JSON.stringify(ingredientsToUse.map(planIngredientKey).toSorted()) !==
+      JSON.stringify(
+        (baseline.ingredientsToUse ?? []).map(planIngredientKey).toSorted(),
+      );
+  function returnToAdjustments() {
+    setPane("adjustments");
+    requestAnimationFrame(() => ingredientButton.current?.focus());
+  }
   const removedDates = planDatesRemovedByShortening({
     startDate: baseline.startDate,
     currentPlanDays: initialDays,
@@ -92,11 +116,12 @@ export function ActivePlanAdjustDrawer({
     setStartDate(source.startDate);
     setServings(source.servings);
     setScope("this-plan");
+    setIngredientsToUse(source.ingredientsToUse ?? []);
   }
 
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen) {
-      setEditingAllergies(false);
+      setPane("adjustments");
       setReviewedPlan(plan);
       resetForm(plan);
     }
@@ -118,7 +143,8 @@ export function ActivePlanAdjustDrawer({
         planDays,
         startDate,
         servings,
-        persistForFuture: scope === "future",
+        ingredientsToUse,
+        persistForFuture: scope === "future" && hasSettingChanges,
       });
 
       switch (result.status) {
@@ -171,10 +197,20 @@ export function ActivePlanAdjustDrawer({
         </Button>
       </DrawerTrigger>
       <DrawerContent>
-        {editingAllergies ? (
+        {pane === "ingredients" ? (
+          <PlanIngredientPicker
+            value={ingredientsToUse}
+            options={ingredientOptions}
+            onCancel={returnToAdjustments}
+            onApply={(next) => {
+              setIngredientsToUse(next);
+              returnToAdjustments();
+            }}
+          />
+        ) : pane === "allergies" ? (
           <AllergyManagement
             key={`${allergies.profileKey}:${allergies.ready}`}
-            onBack={() => setEditingAllergies(false)}
+            onBack={() => setPane("adjustments")}
             onClose={() => setOpen(false)}
           />
         ) : (
@@ -211,6 +247,17 @@ export function ActivePlanAdjustDrawer({
             </DrawerHeader>
 
             <DrawerBody className="flex flex-col pb-4">
+              <PlanIngredientEntry
+                value={ingredientsToUse}
+                options={ingredientOptions}
+                onChange={setIngredientsToUse}
+                onManage={() => setPane("ingredients")}
+                disabled={isApplying}
+                buttonRef={ingredientButton}
+              />
+              <p className="-mt-3 mb-5 text-13 text-graphite">
+                For this week only. Existing meals stay the same.
+              </p>
               <fieldset className="flex flex-col gap-2.5 pb-3.5">
                 <legend className="mb-2.5 text-14 font-semibold text-ink">
                   How many days?
@@ -301,12 +348,9 @@ export function ActivePlanAdjustDrawer({
                 </div>
               </div>
 
-              <AllergyEntry
-                savedLabel
-                onManage={() => setEditingAllergies(true)}
-              />
+              <AllergyEntry savedLabel onManage={() => setPane("allergies")} />
 
-              {hasChanges ? (
+              {hasSettingChanges ? (
                 <fieldset className="mt-3.5 flex flex-col gap-2">
                   <legend className="mb-2 text-14 font-semibold text-ink">
                     Apply these changes to

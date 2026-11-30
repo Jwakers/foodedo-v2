@@ -1,5 +1,15 @@
 import { useSyncExternalStore } from "react";
-export const counts = { writes: 0, signIns: 0, choices: [] as string[] };
+export const counts = {
+  writes: 0,
+  signIns: 0,
+  choices: [] as string[],
+  adjustments: [] as Array<{
+    ingredientsToUse?: Array<{ name: string; shoppingCategory: string }>;
+    persistForFuture: boolean;
+    planDays: number;
+    servings: number;
+  }>,
+};
 let state = {
   signedIn: false,
   fail: false,

@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { setPendingPrePlanSetup } from "./pre-plan-setup-store";
 import { ButtonLink } from "@/components/ui/button";
 import { useRef, useState } from "react";
 
@@ -18,6 +20,7 @@ export function PlanReview({
 }: {
   mode?: "standard" | "replan";
 }) {
+  const router = useRouter();
   const {
     state,
     retry,
@@ -84,6 +87,17 @@ export function PlanReview({
       mode={mode}
       summary={state.summary}
       rows={state.rows}
+      ingredientsToUse={state.draft.ingredientsToUse}
+      onEditIngredients={() => {
+        setPendingPrePlanSetup({
+          planDays: state.draft.planDays,
+          startDate: state.draft.planStartDate,
+          servings: state.draft.servings,
+          prioritiseSavedRecipes: true,
+          ingredientsToUse: state.draft.ingredientsToUse,
+        });
+        router.push("/week/setup");
+      }}
       isSaving={isSaving}
       isShuffling={pendingAction === "shuffle"}
       isAddingDay={pendingAction === "add-day"}

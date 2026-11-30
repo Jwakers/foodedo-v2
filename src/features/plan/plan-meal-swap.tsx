@@ -1,22 +1,34 @@
 "use client";
 
+import { PlanIngredientTags } from "./plan-ingredients";
+import {
+  matchingPlanIngredients,
+  mealPlanningKey,
+  planIngredientKey,
+  plannedMealKeys,
+  retainedPlanIngredientKeys,
+  sharedPlanIngredientCount,
+} from "@/lib/domain/ingredient-helpers";
+import {
+  usePlanIngredients,
+  useIngredientReusePlan,
+} from "./plan-ingredient-reuse";
 import { useAllergies } from "@/features/allergies/allergy-context";
 import { allergyWarningText } from "@/features/allergies/allergy-warning";
-import { ALLERGY_REMINDER } from "@/lib/domain/allergies";
-import { TriangleAlert } from "lucide-react";
+import { ALLERGY_REMINDER, isAllergyEligible } from "@/lib/domain/allergies";
 import { formatRecipeHeading } from "@/lib/domain/recipe-headings";
 import {
   ArrowRight,
   Check,
   ChevronRight,
-  Search,
   SlidersHorizontal,
-  X,
+  TriangleAlert,
 } from "lucide-react";
 import Image from "next/image";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { toPersonalRecipeMeal } from "@/features/recipes/use-personal-recipe";
+import { SearchInput } from "@/components/ui/search-input";
 import { Button } from "@/components/ui/button";
 import { DrawerBody, DrawerFooter } from "@/components/ui/drawer";
 import { useDrawerStack } from "@/components/ui/drawer-stack";
@@ -40,6 +52,10 @@ import {
   type RecipeSort,
 } from "@/lib/domain/recipe-filtering";
 import { cn } from "@/lib/utils/cn";
+import {
+  newlySharedIngredientKeys,
+  reuseIngredientKeys,
+} from "@/lib/domain/ingredient-reuse";
 
 const pageSize = 20;
 
@@ -51,6 +67,7 @@ const quickFilterLabels = [
 ] as const;
 
 export function PlanMealSwap({
+  date,
   currentMeal,
   isSwapping = false,
   filters = emptyRecipeFilters,
@@ -77,6 +94,32 @@ export function PlanMealSwap({
   onOpenImportedPreview?: (recipeId: string) => void;
 }) {
   const { push } = useDrawerStack();
+  const planRows = useIngredientReusePlan();
+  const ingredientsToUse = usePlanIngredients();
+  const sharedKeys = retainedPlanIngredientKeys(planRows, date);
+  const excludedPlanningKeys = [
+    ...new Set([
+      ...plannedMealKeys(planRows),
+      ...(currentMeal ? [mealPlanningKey(currentMeal)] : []),
+    ]),
+  ];
+  const usesWhatYouHave =
+    !!filters.usesWhatYouHave && ingredientsToUse.length > 0;
+  const sharesWithPlan = !!filters.sharesWithPlan && sharedKeys.length > 0;
+  const retained = planRows.flatMap((row) =>
+    row.kind === "planned" && row.date !== date
+      ? [
+          {
+            key: row.meal.id,
+            title: row.meal.title,
+            proteinCategory: row.meal.proteinCategory,
+            reuseIngredientKeys: reuseIngredientKeys(
+              row.meal.reuseIngredients ?? [],
+            ),
+          },
+        ]
+      : [],
+  );
   const allergies = useAllergies();
   const [localSource, setLocalSource] = useState<"Foodedo" | "Your imports">(
     "Foodedo",
@@ -85,7 +128,13 @@ export function PlanMealSwap({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const queryArgs = {
-    ...filters,
+    ...(excludedPlanningKeys.length ? { excludedPlanningKeys } : {}),
+    under30Minutes: filters.under30Minutes,
+    budgetFriendly: filters.budgetFriendly,
+    ...(usesWhatYouHave
+      ? { ingredientKeys: ingredientsToUse.map(planIngredientKey) }
+      : {}),
+    ...(sharesWithPlan ? { sharedIngredientKeys: sharedKeys } : {}),
     proteinCategories: [...filters.proteinCategories],
     sort,
     searchQuery,
@@ -104,13 +153,38 @@ export function PlanMealSwap({
   );
   const { status, loadMore } =
     scope === "Foodedo" ? catalogueQuery : importsQuery;
-  const results =
+  const results: CatalogueMealSummary[] =
     scope === "Foodedo"
       ? catalogueQuery.results
       : importsQuery.results.map(toPersonalRecipeMeal);
-  const matchingCandidates = results.filter(
-    (meal) => meal.id !== currentMeal?.id,
+  const candidates = results.filter(
+    (meal) => !excludedPlanningKeys.includes(mealPlanningKey(meal)),
   );
+  const reuseById = new Map(
+    candidates.map((meal) => [
+      meal.id,
+      newlySharedIngredientKeys(
+        {
+          key: meal.id,
+          reuseIngredientKeys: reuseIngredientKeys(meal.reuseIngredients ?? []),
+        },
+        retained,
+      ),
+    ]),
+  );
+  const fitScore = (meal: CatalogueMealSummary) =>
+    !isAllergyEligible(meal, allergies.effectiveIds)
+      ? -1
+      : (retained.some(
+          (other) => other.proteinCategory === meal.proteinCategory,
+        )
+          ? 0
+          : 30) +
+        Math.min(reuseById.get(meal.id)?.length ?? 0, 2) * 6;
+  const matchingCandidates =
+    !sharesWithPlan && sort === "recommended" && retained.length > 0
+      ? candidates.toSorted((a, b) => fitScore(b) - fitScore(a))
+      : candidates;
   const isLoading = status === "LoadingFirstPage";
   const hasMore = status === "CanLoadMore" || status === "LoadingMore";
   const selectedMeal =
@@ -130,7 +204,11 @@ export function PlanMealSwap({
     <>
       <DrawerStackHeader
         title={currentMeal ? "Swap this meal" : "Choose a meal"}
-        description="Choose a better fit for your week"
+        description={
+          currentMeal
+            ? "Your other meals stay as they are."
+            : "Choose a meal for your week."
+        }
         closeLabel="Close recipe picker"
       />
 
@@ -184,33 +262,14 @@ export function PlanMealSwap({
           </div>
         ) : null}
 
-        <div className="flex h-12 w-full shrink-0 items-center gap-2.5 rounded-md bg-mist px-3.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-cadmium">
-          <Search
-            aria-hidden="true"
-            className="size-5 shrink-0 text-graphite"
-            strokeWidth={2}
-          />
-          <input
-            type="text"
-            inputMode="search"
-            enterKeyHint="search"
-            value={searchQuery}
-            onChange={(event) => updateSearchQuery(event.target.value)}
-            placeholder="Search recipes"
-            aria-label="Search recipes"
-            className="min-w-0 flex-1 bg-transparent text-16 text-ink outline-none placeholder:text-graphite"
-          />
-          {searchQuery ? (
-            <button
-              type="button"
-              aria-label="Clear recipe search"
-              className="-mr-2 flex size-8 shrink-0 items-center justify-center rounded-full text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cadmium"
-              onClick={() => updateSearchQuery("")}
-            >
-              <X aria-hidden="true" className="size-4" />
-            </button>
-          ) : null}
-        </div>
+        <SearchInput
+          className="rounded-md"
+          value={searchQuery}
+          onValueChange={updateSearchQuery}
+          placeholder="Search recipes"
+          aria-label="Search recipes"
+          clearLabel="Clear recipe search"
+        />
 
         <div className="mt-3 mb-1 flex shrink-0 items-center gap-2 py-1">
           <Button
@@ -226,10 +285,37 @@ export function PlanMealSwap({
             />
           </Button>
           <div className="scrollbar-none -mr-page-inline flex min-w-0 flex-1 gap-2 overflow-x-auto pr-page-inline">
+            {ingredientsToUse.length > 0 ? (
+              <Button
+                variant="filter"
+                aria-pressed={usesWhatYouHave}
+                onClick={() =>
+                  updateFilters({
+                    ...filters,
+                    usesWhatYouHave: !usesWhatYouHave,
+                  })
+                }
+              >
+                Uses what you have
+              </Button>
+            ) : null}
+            {sharesWithPlan ? (
+              <Button
+                variant="filter"
+                aria-pressed
+                onClick={() =>
+                  updateFilters({ ...filters, sharesWithPlan: false })
+                }
+              >
+                Shares ingredients with your plan
+              </Button>
+            ) : null}
             {quickFilterLabels.map((label) => {
               const active =
                 label === "All"
-                  ? !filters.under30Minutes &&
+                  ? !usesWhatYouHave &&
+                    !sharesWithPlan &&
+                    !filters.under30Minutes &&
                     !filters.budgetFriendly &&
                     filters.proteinCategories.length === 0
                   : isQuickFilterActive(
@@ -261,6 +347,13 @@ export function PlanMealSwap({
           </div>
         </div>
 
+        {sharesWithPlan || ingredientsToUse.length > 0 ? (
+          <p className="pt-2 text-13 text-graphite">
+            {sharesWithPlan
+              ? "Highest ingredient match first. Cupboard staples don’t count."
+              : "Ingredients you have are highlighted below."}
+          </p>
+        ) : null}
         <div className="flex shrink-0 items-end justify-between pt-3 pb-2">
           <h3 className="font-display text-20 font-semibold tracking-card text-ink">
             {scope === "Your imports"
@@ -279,6 +372,9 @@ export function PlanMealSwap({
             <SwapCandidateRow
               key={meal.id}
               meal={meal}
+              sharedCount={
+                sharesWithPlan ? sharedPlanIngredientCount(meal, sharedKeys) : 0
+              }
               selected={meal.id === selectedId}
               disabled={isSwapping}
               onSelect={() => setSelectedId(meal.id)}
@@ -308,6 +404,23 @@ export function PlanMealSwap({
             </li>
           ) : null}
         </ul>
+        {!isLoading &&
+        matchingCandidates.length === 0 &&
+        (usesWhatYouHave || sharesWithPlan) ? (
+          <Button
+            variant="secondary"
+            className="mt-3 w-full"
+            onClick={() =>
+              updateFilters({
+                ...filters,
+                usesWhatYouHave: false,
+                sharesWithPlan: false,
+              })
+            }
+          >
+            Clear ingredient filters
+          </Button>
+        ) : null}
         <LoadMoreRecipes
           canLoadMore={status === "CanLoadMore" && !isSwapping}
           isLoadingMore={status === "LoadingMore"}
@@ -344,16 +457,21 @@ export function PlanMealSwap({
 function SwapCandidateRow({
   meal,
   selected,
+  sharedCount = 0,
   disabled,
   onSelect,
   onOpenPreview,
 }: {
   meal: CatalogueMealSummary;
   selected: boolean;
+  sharedCount?: number;
   disabled: boolean;
   onSelect: () => void;
   onOpenPreview: () => void;
 }) {
+  const ingredientDescriptionId = useId();
+  const hasIngredients =
+    matchingPlanIngredients(meal, usePlanIngredients()).length > 0;
   const { effectiveIds } = useAllergies();
   const warning = allergyWarningText(meal, effectiveIds);
   const durationLabel = formatMealDurationLabel(
@@ -369,6 +487,11 @@ function SwapCandidateRow({
       <button
         type="button"
         aria-label={`View ${formatRecipeHeading(meal.title)}`}
+        aria-describedby={
+          hasIngredients || sharedCount > 0
+            ? ingredientDescriptionId
+            : undefined
+        }
         disabled={disabled}
         className="flex min-w-0 flex-1 items-center gap-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cadmium disabled:opacity-55"
         onClick={onOpenPreview}
@@ -386,7 +509,7 @@ function SwapCandidateRow({
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col gap-0.75">
-          <p className="truncate text-15 font-semibold text-ink">
+          <p className="text-15 font-semibold leading-5 text-ink">
             {formatRecipeHeading(meal.title)}
           </p>
           {warning ? (
@@ -417,6 +540,18 @@ function SwapCandidateRow({
               />
             </span>
           )}
+          <span
+            id={ingredientDescriptionId}
+            className="flex flex-wrap items-center gap-x-1.5"
+          >
+            <PlanIngredientTags meal={meal} />
+            {sharedCount > 0 ? (
+              <span className="mt-1 inline-flex rounded-full bg-mist px-2 py-1 text-13 leading-4.75 font-semibold text-graphite">
+                Shares {sharedCount}{" "}
+                {sharedCount === 1 ? "ingredient" : "ingredients"}
+              </span>
+            ) : null}
+          </span>
         </div>
       </button>
 

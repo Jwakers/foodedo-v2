@@ -9,11 +9,17 @@ export function useQuery(ref: FunctionReference<"query">, args: unknown) {
   throw new Error(`Unexpected query: ${getFunctionName(ref)}`);
 }
 export function useMutation(ref: FunctionReference<"mutation">) {
-  return async (args: {
-    allergenIds: string[];
-    shareWithHousehold: boolean;
-    expectedRevision: number;
-  }) => {
+  return async (
+    args: {
+      allergenIds: string[];
+      shareWithHousehold: boolean;
+      expectedRevision: number;
+    } & (typeof counts.adjustments)[number],
+  ) => {
+    if (getFunctionName(ref) === "mealPlans:adjustActivePlan") {
+      counts.adjustments.push(args);
+      return { status: "adjusted", addedDays: 0, removedDates: [] };
+    }
     if (getFunctionName(ref) !== "allergies:save")
       throw new Error("Unexpected mutation");
     counts.writes++;
@@ -25,5 +31,19 @@ export function useMutation(ref: FunctionReference<"mutation">) {
         revision: args.expectedRevision + 1,
       },
     });
+  };
+}
+
+export function usePaginatedQuery(
+  ref: FunctionReference<"query">,
+  args: unknown,
+) {
+  useFixture();
+  if (args !== "skip" && getFunctionName(ref) !== "catalogue:list")
+    throw new Error(`Unexpected paginated query: ${getFunctionName(ref)}`);
+  return {
+    results: args === "skip" ? [] : catalogue.meals,
+    status: "Exhausted",
+    loadMore: () => {},
   };
 }

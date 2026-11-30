@@ -6,11 +6,11 @@ import {
   ArrowLeft,
   Check,
   Plus,
-  Search,
   ShieldAlert,
   TriangleAlert,
   X,
 } from "lucide-react";
+import { SearchInput } from "@/components/ui/search-input";
 import { Button } from "@/components/ui/button";
 import {
   Drawer,
@@ -212,38 +212,17 @@ export function AllergyManagement({
             >
               Search for an allergy
             </label>
-            <div className="flex min-h-12 items-center rounded-surface border border-border bg-paper pl-3 focus-within:border-leaf">
-              <Search
-                aria-hidden="true"
-                className="mr-2 size-5 shrink-0 text-graphite"
-              />
-              <input
-                id="allergy-search"
-                ref={input}
-                value={query}
-                maxLength={80}
-                autoComplete="off"
-                enterKeyHint="search"
-                placeholder="e.g. dairy, peanuts or garlic"
-                className="min-w-0 flex-1 bg-transparent py-3 text-16 text-ink outline-none"
-                onChange={(event) => setQuery(event.target.value)}
-              />
-              {query ? (
-                <Button
-                  variant="quiet"
-                  size="headerIcon"
-                  aria-label="Clear allergy search"
-                  onClick={() => {
-                    setQuery("");
-                    input.current?.focus();
-                  }}
-                >
-                  <X aria-hidden="true" className="size-4" />
-                </Button>
-              ) : (
-                <span className="w-3" />
-              )}
-            </div>
+            <SearchInput
+              variant="outline"
+              className="min-h-12 gap-2 rounded-surface bg-paper pr-2 pl-3 focus-within:border-leaf focus-within:outline-none"
+              id="allergy-search"
+              inputRef={input}
+              value={query}
+              onValueChange={setQuery}
+              maxLength={80}
+              placeholder="e.g. dairy, peanuts or garlic"
+              clearLabel="Clear allergy search"
+            />
           </div>
           {ids.length ? (
             <div>

@@ -22,6 +22,7 @@ test.beforeAll(async () => {
         ),
         "@": path.resolve("src"),
         "convex/react": path.join(fixture, "convex.ts"),
+        "convex-helpers/react": path.join(fixture, "convex.ts"),
         "@clerk/react": path.join(fixture, "clerk.ts"),
         "next/navigation": path.resolve(
           "tests/browser-fixtures/household/navigation.ts",
@@ -111,6 +112,9 @@ test("unrecognised search cannot be saved and keeps the query editable", async (
     .boundingBox();
   expect(target!.width).toBeGreaterThanOrEqual(44);
   expect(target!.height).toBeGreaterThanOrEqual(44);
+  await dialog.getByRole("button", { name: "Clear allergy search" }).click();
+  await expect(dialog.getByLabel("Search for an allergy")).toHaveValue("");
+  await expect(dialog.getByLabel("Search for an allergy")).toBeFocused();
 });
 
 test("signed save retries preserve edits and sharing; warnings update without changing recipe layout", async ({
@@ -381,4 +385,73 @@ test("shared household warnings update without adding a partner’s allergies to
   expect(await page.evaluate(() => window.allergyFixture.counts.writes)).toBe(
     0,
   );
+});
+
+test("saved-week ingredients use one drawer, preserve pending edits and save only on Apply", async ({
+  page,
+}) => {
+  await page.evaluate(() => window.allergyFixture.update({ signedIn: true }));
+  await page
+    .getByRole("button", { name: "Edit this week", exact: true })
+    .click();
+  const drawer = page.getByRole("dialog");
+  await drawer.getByRole("button", { name: "Add ingredients to use" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await drawer
+    .getByLabel("Search ingredients", { exact: true })
+    .fill("spinach");
+  await drawer.getByRole("button", { name: "Spinach", exact: true }).click();
+  await drawer.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(
+    drawer.getByRole("button", { name: "Add ingredients to use" }),
+  ).toBeFocused();
+  await drawer.getByRole("button", { name: "Add ingredients to use" }).click();
+  await drawer
+    .getByLabel("Search ingredients", { exact: true })
+    .fill("spinach");
+  await drawer.getByRole("button", { name: "Spinach", exact: true }).click();
+  await drawer.getByRole("button", { name: "Use these ingredients" }).click();
+  await expect(
+    drawer.getByRole("button", { name: "Edit ingredients to use" }),
+  ).toBeFocused();
+  await expect(
+    drawer.getByText("Apply these changes to", { exact: true }),
+  ).toHaveCount(0);
+  expect(
+    await page.evaluate(() => window.allergyFixture.counts.adjustments),
+  ).toEqual([]);
+  await drawer.getByRole("button", { name: "Increase servings" }).click();
+  await drawer.getByRole("button", { name: "Edit ingredients to use" }).click();
+  await drawer.getByRole("button", { name: "Remove Spinach" }).click();
+  await drawer
+    .getByLabel("Search ingredients", { exact: true })
+    .fill("mushroom");
+  await drawer.getByRole("button", { name: "Mushrooms", exact: true }).click();
+  await drawer.getByRole("button", { name: "Use these ingredients" }).click();
+  await expect(drawer.getByRole("status")).toHaveText("5");
+  await page.setViewportSize({ width: 320, height: 760 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.screenshot({
+    path: "/private/tmp/foodedo-edit-ingredients-active.png",
+    fullPage: true,
+  });
+  await drawer
+    .getByRole("button", { name: "Apply changes", exact: true })
+    .click();
+  await expect(drawer).not.toBeVisible();
+  expect(
+    await page.evaluate(() => window.allergyFixture.counts.adjustments),
+  ).toEqual([
+    expect.objectContaining({
+      ingredientsToUse: [
+        { name: "mushroom", shoppingCategory: "fruit_and_veg" },
+      ],
+      servings: 5,
+      persistForFuture: false,
+    }),
+  ]);
 });

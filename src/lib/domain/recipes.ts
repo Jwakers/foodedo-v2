@@ -221,6 +221,8 @@ export function catalogueMealReferenceKey({
 }
 
 export type CatalogueMeal = RecipeContent & {
+  /** Stable identity shared by recipe copies in plans. */
+  planningKey?: string;
   allergenIds?: string[];
   possibleAllergenIds?: string[];
   id: string;
@@ -233,7 +235,12 @@ export type CatalogueMeal = RecipeContent & {
 export type CatalogueMealSummary = Omit<
   CatalogueMeal,
   "ingredients" | "steps" | "preheat"
->;
+> & {
+  /** Compact ingredient identities for plan helpers; no stock quantities. */
+  ingredientNames?: import("./ingredient-helpers").PlanIngredient[];
+  /** Only confidently reusable lines; recipe content remains authoritative. */
+  reuseIngredients?: RecipeIngredientLine[];
+};
 
 export type Catalogue = {
   meals: CatalogueMeal[];

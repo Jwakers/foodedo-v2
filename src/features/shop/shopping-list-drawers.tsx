@@ -1,4 +1,10 @@
 "use client";
+
+import {
+  shoppingSourceMealCount,
+  shoppingSourceGroups,
+  shoppingSourceAmounts,
+} from "@/lib/domain/ingredient-reuse";
 import Link from "next/link";
 import { Check, ChevronRight } from "lucide-react";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -112,41 +118,53 @@ export function IngredientSourcesDrawer({
                 {item.displayName}
               </DrawerTitle>
               <DrawerDescription className="text-14">
-                {item.sources.length === 1
+                {shoppingSourceMealCount(item.sources) === 1
                   ? "Used by 1 meal in this week’s plan."
-                  : `Combined from ${item.sources.length} meals in this week’s plan.`}
+                  : `Combined from ${shoppingSourceMealCount(item.sources)} meals in this week’s plan.`}
               </DrawerDescription>
             </DrawerHeader>
             <DrawerBody className="pb-7">
+              {item.isFromIngredientsToUse ? (
+                <p className="pb-4 text-14 leading-5 text-graphite">
+                  You said you have this. The quantities are the full recipe
+                  amounts. Check what you have and buy a top-up if needed.
+                </p>
+              ) : null}
               <ul className="-mx-page-inline border-t border-border">
-                {item.sources.map((source, index) => (
-                  <li
-                    key={`${source.recipeId}:${source.date ?? index}`}
-                    className="border-b border-border"
-                  >
-                    <Link
-                      href={personalRecipeDetailPath(
-                        source.recipeId,
-                        source.requestedServings,
-                        source.requestedServings,
-                      )}
-                      className="flex min-h-17 items-center gap-3 px-page-inline py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cadmium"
+                {shoppingSourceGroups(item.sources).map((sources, index) => {
+                  const source = sources[0]!;
+                  const amounts = shoppingSourceAmounts(item.name, sources);
+                  return (
+                    <li
+                      key={`${source.recipeId}:${source.date ?? index}`}
+                      className="border-b border-border"
                     >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-16 font-semibold text-ink">
-                          {source.recipeTitle}
+                      <Link
+                        href={personalRecipeDetailPath(
+                          source.recipeId,
+                          source.requestedServings,
+                          source.requestedServings,
+                        )}
+                        className="flex min-h-17 items-center gap-3 px-page-inline py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cadmium"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-16 font-semibold leading-6 text-ink">
+                            {source.recipeTitle}
+                          </span>
+                          <span className="mt-0.5 block text-13 text-graphite">
+                            {amounts.length
+                              ? amounts.join(" + ")
+                              : "See recipe for quantity"}
+                          </span>
                         </span>
-                        <span className="mt-0.5 block text-13 text-graphite">
-                          {formatSourceAmount(source.amount, item.name)}
-                        </span>
-                      </span>
-                      <ChevronRight
-                        aria-hidden="true"
-                        className="size-4 shrink-0 text-graphite"
-                      />
-                    </Link>
-                  </li>
-                ))}
+                        <ChevronRight
+                          aria-hidden="true"
+                          className="size-4 shrink-0 text-graphite"
+                        />
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
               {isHousehold ? (
                 <p className="mt-4 text-14 text-graphite">
@@ -166,10 +184,4 @@ export function IngredientSourcesDrawer({
       </DrawerContent>
     </Drawer>
   );
-}
-
-function formatSourceAmount(amount: string, itemName: string) {
-  const match = amount.match(/^(\d+(?:\.\d+)?)\s*(whole|piece)$/i);
-  if (!match) return amount === "" ? itemName : `${amount} ${itemName}`;
-  return `${match[1]} ${itemName}`;
 }

@@ -1,4 +1,10 @@
+import {
+  ingredientKeysForMeal,
+  type PlanIngredient,
+  planIngredientKey,
+} from "../../../src/lib/domain/ingredient-helpers";
 import { effectiveAllergies } from "../allergies";
+import { reuseIngredientKeys } from "../../../src/lib/domain/ingredient-reuse";
 import {
   recipeAllergyEvidence,
   isAllergyEligible,
@@ -67,6 +73,7 @@ export async function buildRegenerationProposal(
     candidatePool,
     excludedCandidateKeys: currentCandidateKeys,
     numberOfMeals: mealSlots.length,
+    ingredientsToUse: mealPlan.ingredientsToUse,
     variationKey: `replan:${mealPlan._id}:${mealPlan.updatedAt}:${variant}`,
   });
   if (selectedCandidateKeys.length < mealSlots.length)
@@ -193,6 +200,7 @@ export async function selectAdditionalPlanCandidates(
     ),
     retainedRecipes: [...recipesBySlot.values()],
     numberOfMeals,
+    ingredientsToUse: mealPlan.ingredientsToUse,
     variationKey: `extend:${mealPlan._id}:${mealPlan.updatedAt}:${targetPlanDays}`,
   });
   const candidates = selectedKeys.flatMap((key) => {
@@ -211,11 +219,13 @@ export async function selectPlanCandidateKeys({
   numberOfMeals,
   variationKey,
   retainedRecipes = [],
+  ingredientsToUse = [],
 }: {
   ctx: QueryCtx | MutationCtx;
   ownerId: SpaceId;
   candidatePool: Awaited<ReturnType<typeof getPlanningCandidates>>;
   retainedRecipes?: readonly Doc<"recipes">[];
+  ingredientsToUse?: readonly PlanIngredient[];
   excludedCandidateKeys: readonly string[];
   numberOfMeals: number;
   variationKey: string;
@@ -236,17 +246,21 @@ export async function selectPlanCandidateKeys({
       isSaved: candidate.isSaved,
       savedByMemberKeys: candidate.savedByMemberKeys,
       dismissalCount: candidate.dismissalCount,
+      reuseIngredientKeys: candidate.reuseIngredientKeys,
+      ingredientKeys: candidate.ingredientKeys,
     })),
     {
       numberOfMeals,
-      retainedCandidates: retainedRecipes.map(
-        (recipe) =>
-          candidatePool.byKey.get(recipeSelectionKey(recipe)) ?? {
-            key: recipeSelectionKey(recipe),
-            proteinCategory: recipe.proteinCategory,
-            isSaved: false,
-          },
-      ),
+      ingredientsToUse: ingredientsToUse.map(planIngredientKey),
+      retainedCandidates: retainedRecipes.map((recipe) => ({
+        ...(candidatePool.byKey.get(recipeSelectionKey(recipe)) ?? {
+          key: recipeSelectionKey(recipe),
+          isSaved: false,
+        }),
+        proteinCategory: recipe.proteinCategory,
+        ingredientKeys: ingredientKeysForMeal(recipe),
+        reuseIngredientKeys: reuseIngredientKeys(recipe.ingredients),
+      })),
       excludedCandidateKeys,
       recentPlans,
       prioritiseSavedRecipes: preferences?.prioritiseSavedRecipes ?? true,
@@ -335,6 +349,8 @@ export async function planCandidateFromRecipe(
     prepMinutes: recipe.prepMinutes ?? null,
     cookMinutes: recipe.cookMinutes ?? null,
     proteinCategory: recipe.proteinCategory,
+    ingredientKeys: ingredientKeysForMeal(recipe),
+    reuseIngredientKeys: reuseIngredientKeys(recipe.ingredients),
     isSaved: recipe.savedAt !== undefined,
   };
 }
@@ -360,6 +376,8 @@ export function planCandidateFromCatalogue(
     prepMinutes: catalogueMeal.prepMinutes ?? null,
     cookMinutes: catalogueMeal.cookMinutes ?? null,
     proteinCategory: catalogueMeal.proteinCategory,
+    ingredientKeys: ingredientKeysForMeal(catalogueMeal),
+    reuseIngredientKeys: reuseIngredientKeys(catalogueMeal.ingredients),
     isSaved: false,
   };
 }

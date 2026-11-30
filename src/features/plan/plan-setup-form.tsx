@@ -1,5 +1,7 @@
 "use client";
 
+import { PlanIngredientEntry } from "./plan-ingredients";
+import type { PlanIngredient } from "@/lib/domain/ingredient-helpers";
 import { AllergyEntry } from "@/features/allergies/allergy-management";
 import { ArrowRight, Minus, Plus } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
@@ -51,6 +53,7 @@ export function PlanSetupLayout({
 
 export function PlanSetupForm({
   initialSetup,
+  ingredientOptions = [],
   title,
   description,
   canRemember,
@@ -59,6 +62,7 @@ export function PlanSetupForm({
   onGenerate,
 }: {
   initialSetup: PrePlanSetup;
+  ingredientOptions?: readonly PlanIngredient[];
   title: string;
   description: string;
   canRemember: boolean;
@@ -66,6 +70,9 @@ export function PlanSetupForm({
   isHousehold: boolean;
   onGenerate: (setup: PrePlanSetup, remember: boolean) => Promise<void>;
 }) {
+  const [ingredientsToUse, setIngredientsToUse] = useState(
+    initialSetup.ingredientsToUse ?? [],
+  );
   const [planDays, setPlanDays] = useState(initialSetup.planDays);
   const [startDate, setStartDate] = useState(initialSetup.startDate);
   const [showCustomDate, setShowCustomDate] = useState(
@@ -82,11 +89,16 @@ export function PlanSetupForm({
   const visiblePlanDayOptions = isPlanDayOption(planDays)
     ? PLAN_DAY_OPTIONS
     : [...PLAN_DAY_OPTIONS, planDays].toSorted((a, b) => a - b);
-  const hasChanges =
+  const hasSettingChanges =
     planDays !== initialSetup.planDays ||
     startDate !== initialSetup.startDate ||
     servings !== initialSetup.servings ||
     prioritiseSavedRecipes !== initialSetup.prioritiseSavedRecipes;
+
+  const hasChanges =
+    hasSettingChanges ||
+    JSON.stringify(ingredientsToUse) !==
+      JSON.stringify(initialSetup.ingredientsToUse ?? []);
 
   function reset() {
     setPlanDays(initialSetup.planDays);
@@ -97,6 +109,7 @@ export function PlanSetupForm({
     );
     setServings(initialSetup.servings);
     setPrioritiseSavedRecipes(initialSetup.prioritiseSavedRecipes);
+    setIngredientsToUse(initialSetup.ingredientsToUse ?? []);
     setScope("this-plan");
   }
 
@@ -106,8 +119,14 @@ export function PlanSetupForm({
     setIsGenerating(true);
     try {
       await onGenerate(
-        { planDays, startDate, servings, prioritiseSavedRecipes },
-        canRemember && hasChanges && scope === "future",
+        {
+          planDays,
+          startDate,
+          servings,
+          prioritiseSavedRecipes,
+          ingredientsToUse,
+        },
+        canRemember && hasSettingChanges && scope === "future",
       );
     } finally {
       generatingRef.current = false;
@@ -154,6 +173,11 @@ export function PlanSetupForm({
         </Button>
       </div>
       <fieldset disabled={isGenerating} className="flex min-w-0 flex-col">
+        <PlanIngredientEntry
+          value={ingredientsToUse}
+          options={ingredientOptions}
+          onChange={setIngredientsToUse}
+        />
         <fieldset className="flex flex-col gap-2.5 pb-3.5">
           <legend className="mb-2.5 text-14 font-semibold text-ink">
             How many days?
@@ -278,7 +302,7 @@ export function PlanSetupForm({
 
         <AllergyEntry />
 
-        {canRemember && hasChanges ? (
+        {canRemember && hasSettingChanges ? (
           <fieldset className="mt-3.5 flex flex-col gap-2">
             <legend className="mb-2 text-14 font-semibold text-ink">
               Apply these changes to

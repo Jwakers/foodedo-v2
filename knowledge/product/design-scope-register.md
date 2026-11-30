@@ -23,6 +23,21 @@ Paper frame names are included verbatim so design and code discussions can be tr
 | Recognised step timers         | `05C / Cook mode / Timer available`, `05D / Active timer persists`, and `05E / Ingredient reference`                                                                  | **MVP**              | A recipe step may expose one or more explicitly authored timer cues with stable IDs, labels, and durations. Runtime timer state is local to the Cook session and persists across subsequent steps and Ingredients. Do not create a timer table. New generated and imported recipes author cues during normalization/review from explicit timed instructions; ranges use the earliest check time. Historical personal imports are not migrated.                                                                                    |
 | Method-step ingredient mapping | Cook method frames: green ingredient references and contextual `YOU'LL NEED` quantities                                                                               | **Post-MVP planned** | Preserve this design intent. The target model maps a step to stable ingredient-line IDs, uses the single serving-scaled ingredient model, and highlights only reviewed/confident references. Do not ship brittle substring matching as safety-critical intelligence. See [Recipes and ingredients](../architecture/recipes-and-ingredients.md#method-step-ingredient-mapping-follow-up).                                                                                                                                          |
 
+## Ingredient helpers — approved
+
+[Paper ingredient helpers](https://app.paper.design/file/01M0FD2K4HNTJZ5MET5T0CNYP7/p-7-0)
+combines automatic ingredient reuse with **Cook from what you have**. Users select
+up to ten named ingredients for this plan; automatic selection favours coverage,
+meal rows show a leaf and matching names, and the planning recipe drawer offers
+independent “Uses what you have” and “Shares ingredients with your plan” filters.
+These filters do not appear in general recipe browsing.
+
+Shopping groups matching plan ingredients under **You said you have**, with full
+required amounts, normal checkboxes, source details, removal and Undo. Dividers
+appear between visible items only. No stock quantity, automatic subtraction,
+prechecking, expiry or inventory management is implied. See
+[ingredient helpers](../architecture/ingredient-helpers.md).
+
 ## Adjust Plan MVP boundary
 
 The plan being assembled and the user's normal routine are separate concepts.

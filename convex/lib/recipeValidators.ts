@@ -220,6 +220,7 @@ export const recipeReviewIssueValidator = v.union(
 );
 
 export const recipeViewValidator = v.object({
+  planningKey: v.optional(v.string()),
   householdSnapshot: v.optional(v.boolean()),
   _id: v.id("recipes"),
   _creationTime: v.number(),
@@ -243,7 +244,14 @@ export const allergyEvidenceFields = {
   possibleAllergenIds: v.optional(v.array(v.string())),
 };
 
+export const planIngredientValidator = v.object({
+  name: v.string(),
+  shoppingCategory: shoppingCategoryValidator,
+});
+
 export const catalogueMealSummaryValidator = v.object({
+  ingredientNames: v.optional(v.array(planIngredientValidator)),
+  reuseIngredients: v.optional(v.array(recipeIngredientValidator)),
   ...allergyEvidenceFields,
   id: v.string(),
   version: v.number(),
@@ -264,6 +272,8 @@ export const catalogueMealSummaryValidator = v.object({
 });
 
 export const catalogueMealViewValidator = v.object({
+  ingredientNames: v.optional(v.array(planIngredientValidator)),
+  reuseIngredients: v.optional(v.array(recipeIngredientValidator)),
   ...allergyEvidenceFields,
   id: v.string(),
   version: v.number(),

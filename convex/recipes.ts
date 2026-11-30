@@ -1,8 +1,11 @@
+import { recipeSelectionKey } from "./lib/mealSelection";
 import { stream } from "convex-helpers/server/stream";
 import { withStepIngredientMappings } from "../src/lib/domain/step-ingredients";
 import schema from "./schema";
 import { internal } from "./_generated/api";
 import {
+  validateIngredientListingFilters,
+  sharedRecipePage,
   listingFilterArgs,
   listingPaginationOptions,
   matchesRecipeListing,
@@ -34,6 +37,7 @@ import {
   recipeViewValidator,
 } from "./lib/recipeValidators";
 import {
+  RECIPE_LIMITS,
   getRecipeReviewIssues,
   prepareRecipeContent,
   type RecipeMetadataProvenance,
@@ -361,6 +365,7 @@ export const listMine = query({
   },
   returns: paginationResultValidator(recipeViewValidator),
   handler: async (ctx, args) => {
+    validateIngredientListingFilters(args);
     const ownerId = await requireUserId(ctx);
     const reader = stream(ctx.db, schema).query("recipes");
     const recipes = (
@@ -390,11 +395,25 @@ export const listMine = query({
           recipe.savedAt > 0 &&
           (!args.excludeCatalogue || recipe.source.type !== "catalogue") &&
           (!args.importsOnly || recipe.source.type === "import") &&
-          matchesRecipeListing(recipe, args),
+          matchesRecipeListing(recipe, args, recipeSelectionKey(recipe)),
       );
-    const result = await recipes.paginate(
-      listingPaginationOptions(args.paginationOpts),
-    );
+    let result;
+    if (args.sharedIngredientKeys !== undefined) {
+      const all = await recipes.take(RECIPE_LIMITS.catalogueMeals + 1);
+      if (all.length > RECIPE_LIMITS.catalogueMeals)
+        throw new Error(
+          "Recipe matches exceed the supported complete-ranking limit.",
+        );
+      result = await sharedRecipePage(
+        all,
+        args.sharedIngredientKeys,
+        args.paginationOpts,
+      );
+    } else {
+      result = await recipes.paginate(
+        listingPaginationOptions(args.paginationOpts),
+      );
+    }
     return {
       ...result,
       page: await Promise.all(
@@ -482,6 +501,7 @@ async function toRecipeView(ctx: QueryCtx, recipe: Doc<"recipes">) {
       ? undefined
       : ((await ctx.storage.getUrl(recipe.imageStorageId)) ?? undefined);
   const view = {
+    planningKey: recipeSelectionKey(recipe),
     householdSnapshot:
       ctx.db.normalizeId("households", recipe.ownerId) !== null,
     _id: recipe._id,

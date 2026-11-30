@@ -13,6 +13,7 @@ import {
   useGuestPlanReviewDockHidden,
 } from "@/features/plan/guest-plan-review-chrome";
 import { PlanMealRow } from "@/features/plan/plan-meal-row";
+import { PlanIngredientReuse } from "@/features/plan/plan-ingredient-reuse";
 import { SavePlanDrawer } from "@/features/plan/save-plan-drawer";
 import { type GuestPlanMealRow } from "@/lib/domain/plan-display";
 import { cn } from "@/lib/utils/cn";
@@ -20,6 +21,8 @@ import { cn } from "@/lib/utils/cn";
 export function PlanReviewReady({
   mode,
   summary,
+  ingredientsToUse,
+  onEditIngredients,
   rows,
   isSaving,
   isShuffling,
@@ -35,6 +38,8 @@ export function PlanReviewReady({
   mode: "standard" | "replan";
   summary: string;
   rows: GuestPlanMealRow[];
+  ingredientsToUse?: import("@/lib/domain/ingredient-helpers").PlanIngredient[];
+  onEditIngredients?: () => void;
   isSaving: boolean;
   isShuffling: boolean;
   isAddingDay: boolean;
@@ -148,18 +153,24 @@ export function PlanReviewReady({
         </div>
       </Show>
 
-      <ul className="mt-5">
-        {rows.map((row) => (
-          <li key={row.date}>
-            <PlanMealRow
-              row={row}
-              onRemoveMeal={onRemoveMeal}
-              onReplaceMeal={onReplaceMeal}
-              onChooseMeal={onChooseMeal}
-            />
-          </li>
-        ))}
-      </ul>
+      <PlanIngredientReuse
+        rows={rows}
+        ingredientsToUse={ingredientsToUse}
+        onEditIngredients={onEditIngredients}
+      >
+        <ul className="mt-5">
+          {rows.map((row) => (
+            <li key={row.date}>
+              <PlanMealRow
+                row={row}
+                onRemoveMeal={onRemoveMeal}
+                onReplaceMeal={onReplaceMeal}
+                onChooseMeal={onChooseMeal}
+              />
+            </li>
+          ))}
+        </ul>
+      </PlanIngredientReuse>
 
       {canAddDay ? (
         <div className="flex flex-col items-center gap-1.5 border-b border-border py-4">

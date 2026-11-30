@@ -1,4 +1,6 @@
 import { RECIPE_LIMITS } from "../../src/lib/domain/recipes";
+import { recipeIngredientNames } from "../../src/lib/domain/ingredient-helpers";
+import { reusableIngredientLines } from "../../src/lib/domain/ingredient-reuse";
 import { recipeAllergyEvidence } from "../../src/lib/domain/allergies";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
@@ -105,6 +107,8 @@ export async function catalogueMealSummary(
     slug: meal.slug,
     position: meal.position,
     title: meal.title,
+    ingredientNames: recipeIngredientNames(meal.ingredients),
+    reuseIngredients: reusableIngredientLines(meal.ingredients),
     ...(meal.description === undefined
       ? {}
       : { description: meal.description }),

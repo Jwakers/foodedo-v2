@@ -6,6 +6,8 @@ import {
 import schema from "./schema";
 import type { Doc } from "./_generated/dataModel";
 import {
+  validateIngredientListingFilters,
+  sharedRecipePage,
   listingFilterArgs,
   listingPaginationOptions,
   matchesRecipeListing,
@@ -209,6 +211,7 @@ export const list = query({
   },
   returns: paginationResultValidator(catalogueMealSummaryValidator),
   handler: async (ctx, args) => {
+    validateIngredientListingFilters(args);
     let meals: QueryStream<Doc<"catalogueMeals">> = stream(ctx.db, schema)
       .query("catalogueMeals")
       .withIndex(
@@ -227,7 +230,10 @@ export const list = query({
       );
     const ownerId = args.savedOnly ? await requireUserId(ctx) : undefined;
     meals = meals.filterWith(async (meal) => {
-      if (!matchesRecipeListing(meal, args)) return false;
+      if (
+        !matchesRecipeListing(meal, args, `catalogue:${meal.catalogueMealId}`)
+      )
+        return false;
       if (ownerId === undefined) return true;
       return (
         (await ctx.db
@@ -241,9 +247,41 @@ export const list = query({
           .first()) !== null
       );
     });
-    const result = await meals.paginate(
-      listingPaginationOptions(args.paginationOpts),
-    );
+    let result;
+    if (args.sharedIngredientKeys !== undefined) {
+      // The published catalogue already has an explicit complete-read limit.
+      const all = await getCurrentCatalogueMeals(ctx);
+      const matching = [];
+      for (const meal of all) {
+        if (
+          !matchesRecipeListing(meal, args, `catalogue:${meal.catalogueMealId}`)
+        )
+          continue;
+        if (
+          ownerId &&
+          !(await ctx.db
+            .query("recipes")
+            .withIndex("by_owner_and_catalogue_meal_and_saved_at", (q) =>
+              q
+                .eq("ownerId", ownerId)
+                .eq("source.catalogueMealId", meal.catalogueMealId)
+                .gt("savedAt", 0),
+            )
+            .first())
+        )
+          continue;
+        matching.push(meal);
+      }
+      result = await sharedRecipePage(
+        matching,
+        args.sharedIngredientKeys,
+        args.paginationOpts,
+      );
+    } else {
+      result = await meals.paginate(
+        listingPaginationOptions(args.paginationOpts),
+      );
+    }
     return {
       ...result,
       page: await Promise.all(

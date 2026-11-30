@@ -183,6 +183,19 @@ export function formatShoppingItemDisplayName<TRecipeId extends string>(
   return `${quantityLabel} ${formatCountUnit(unit, quantity)} ${shoppingIngredientDisplayName(name)}`;
 }
 
+/** Compare requirements without dropping repeated amounts that cannot be totalled. */
+export function shoppingRequirementsKey(
+  name: string,
+  sources: readonly ShoppingListSource[],
+) {
+  const combined = formatShoppingItemDisplayName(name, sources);
+  return JSON.stringify(
+    combined !== name
+      ? [combined]
+      : sources.map((source) => source.amount.trim()).toSorted(),
+  );
+}
+
 export function prepareManualShoppingItemName(name: string) {
   const normalised = name.trim().replace(/\s+/g, " ");
   if (normalised.length === 0) {

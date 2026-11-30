@@ -7,6 +7,212 @@ import { GUEST_DRAFT_SCHEMA_VERSION } from "../src/lib/domain/guest-draft";
 const modules = import.meta.glob("./**/*.ts");
 const dates = ["2026-11-01", "2026-11-02", "2026-11-03"];
 
+test("fresh ingredient facts reach guest summaries and saved snapshots, and guide a single swap", async () => {
+  const { t, alice, householdId, claim } = await setup();
+  await t.run(async (ctx) => {
+    for (const number of [1, 4]) {
+      const meal = await ctx.db
+        .query("catalogueMeals")
+        .withIndex("by_meal_id_and_version", (q) =>
+          q.eq("catalogueMealId", `meal-${number}`).eq("version", 1),
+        )
+        .unique();
+      if (!meal) throw new Error("Missing meal");
+      await ctx.db.patch(meal._id, {
+        ingredients: [
+          {
+            id: "spinach",
+            name: "spinach",
+            quantity: "100",
+            unit: "g",
+            shoppingCategory: "fruit_and_veg",
+          },
+        ],
+      });
+    }
+  });
+  const catalogue = await t.query(api.catalogue.getCurrent, {});
+  expect(
+    catalogue?.meals.find((meal) => meal.id === "meal-1")?.reuseIngredients?.[0]
+      ?.name,
+  ).toBe("spinach");
+  await alice.mutation(api.mealPlans.claimGuestDraft, claim);
+  const before = (await alice.query(api.mealPlans.getCurrent, {
+    householdId,
+  }))!;
+  expect(
+    before.mealSlots.find((slot) => slot.date === dates[1])
+      ?.reuseIngredients?.[0]?.quantity,
+  ).toBe("100");
+  await t.run(async (ctx) => {
+    const meal = await ctx.db
+      .query("catalogueMeals")
+      .withIndex("by_meal_id_and_version", (q) =>
+        q.eq("catalogueMealId", "meal-1").eq("version", 1),
+      )
+      .unique();
+    if (!meal) throw new Error("Missing fixture");
+    const { _id, _creationTime, ...content } = meal;
+    void _creationTime;
+    await ctx.db.patch(_id, { status: "retired" });
+    await ctx.db.insert("catalogueMeals", {
+      ...content,
+      version: 2,
+      ingredients: [{ id: "beans", name: "beans", shoppingCategory: "pantry" }],
+    });
+  });
+  const slot = before.mealSlots.find((slot) => slot.date === dates[0])!;
+  await alice.mutation(api.mealPlans.swapMeal, {
+    householdId,
+    mealSlotId: slot._id,
+    expectedUpdatedAt: before.updatedAt,
+  });
+  const after = (await alice.query(api.mealPlans.getCurrent, { householdId }))!;
+  expect(
+    after.mealSlots.find((meal) => meal.date === dates[0])?.catalogueMealId,
+  ).toBe("meal-4");
+  expect(
+    after.mealSlots
+      .filter((meal) => meal.date !== dates[0])
+      .map((meal) => meal.recipeId),
+  ).toEqual(
+    before.mealSlots
+      .filter((meal) => meal.date !== dates[0])
+      .map((meal) => meal.recipeId),
+  );
+  await expect(
+    t
+      .withIdentity({ subject: "outsider" })
+      .query(api.mealPlans.getCurrent, { householdId }),
+  ).resolves.toBeNull();
+});
+
+test("undo restores the exact snapshot and Shopping, cancels rejection, and rejects guests and strangers", async () => {
+  const { t, alice, outsider, householdId, claim } = await setup();
+  await alice.mutation(api.mealPlans.claimGuestDraft, claim);
+  const before = (await alice.query(api.mealPlans.getCurrent, {
+    householdId,
+  }))!;
+  const old = before.mealSlots.find((slot) => slot.date === dates[0])!;
+  await t.run((ctx) =>
+    ctx.db.patch(old.recipeId, {
+      title: "My exact edited snapshot",
+      ingredients: [
+        {
+          id: "spinach",
+          name: "spinach",
+          quantity: "150",
+          unit: "g",
+          shoppingCategory: "fruit_and_veg",
+        },
+      ],
+    }),
+  );
+  const changed = await alice.mutation(api.mealPlans.planMeal, {
+    householdId,
+    mealPlanId: before._id,
+    expectedUpdatedAt: before.updatedAt,
+    date: dates[0]!,
+    catalogueMealId: "meal-4",
+    catalogueVersion: 1,
+    includeUndo: true,
+  });
+  if (changed.status !== "planned" || !changed.undo)
+    throw new Error("Missing undo receipt");
+  const args = {
+    householdId,
+    mealPlanId: before._id,
+    expectedUpdatedAt: changed.undo.updatedAt,
+    previousRecipeId: changed.undo.previousRecipeId,
+    date: dates[0]!,
+  };
+  await expect(
+    t.mutation(api.mealPlans.undoMealChange, args),
+  ).rejects.toThrow();
+  await expect(
+    outsider.mutation(api.mealPlans.undoMealChange, args),
+  ).rejects.toThrow();
+  expect(await alice.mutation(api.mealPlans.undoMealChange, args)).toEqual({
+    status: "restored",
+  });
+  const restored = (await alice.query(api.mealPlans.getCurrent, {
+    householdId,
+  }))!;
+  const restoredSlot = restored.mealSlots.find(
+    (slot) => slot.date === dates[0],
+  )!;
+  expect(restoredSlot.recipeId).toBe(old.recipeId);
+  expect(restoredSlot.title).toBe("My exact edited snapshot");
+  expect(restoredSlot.reuseIngredients?.[0]?.quantity).toBe("150");
+  const shopping = await alice.query(api.shoppingLists.getCurrent, {
+    householdId,
+  });
+  expect(shopping.status).toBe("ready");
+  if (shopping.status === "ready")
+    expect(shopping.list?.items.some((item) => item.name === "spinach")).toBe(
+      true,
+    );
+  const feedback = await t.run((ctx) =>
+    ctx.db
+      .query("mealSelectionFeedback")
+      .withIndex("by_plan_date_candidate", (q) =>
+        q
+          .eq("mealPlanId", before._id)
+          .eq("date", dates[0]!)
+          .eq("candidateKey", "catalogue:meal-0"),
+      )
+      .unique(),
+  );
+  expect(feedback?.outcome).toBe("kept");
+  expect(await alice.mutation(api.mealPlans.undoMealChange, args)).toEqual({
+    status: "plan_changed",
+  });
+});
+
+test("an undo receipt cannot restore an unrelated recipe or overwrite a newer edit", async () => {
+  const { alice, householdId, claim } = await setup();
+  await alice.mutation(api.mealPlans.claimGuestDraft, claim);
+  const before = (await alice.query(api.mealPlans.getCurrent, {
+    householdId,
+  }))!;
+  const changed = await alice.mutation(api.mealPlans.planMeal, {
+    householdId,
+    mealPlanId: before._id,
+    expectedUpdatedAt: before.updatedAt,
+    date: dates[0]!,
+    catalogueMealId: "meal-4",
+    catalogueVersion: 1,
+    includeUndo: true,
+  });
+  if (changed.status !== "planned" || !changed.undo)
+    throw new Error("Missing receipt");
+  const args = {
+    householdId,
+    mealPlanId: before._id,
+    date: dates[0]!,
+    expectedUpdatedAt: changed.undo.updatedAt,
+    previousRecipeId: changed.undo.previousRecipeId,
+  };
+  expect(
+    await alice.mutation(api.mealPlans.undoMealChange, {
+      ...args,
+      previousRecipeId: before.mealSlots.find((slot) => slot.date === dates[1])!
+        .recipeId,
+    }),
+  ).toEqual({ status: "plan_unavailable" });
+  await alice.mutation(api.mealPlans.planMeal, {
+    householdId,
+    mealPlanId: before._id,
+    expectedUpdatedAt: changed.undo.updatedAt,
+    date: dates[1]!,
+    catalogueMealId: "meal-5",
+    catalogueVersion: 1,
+  });
+  expect(await alice.mutation(api.mealPlans.undoMealChange, args)).toEqual({
+    status: "plan_changed",
+  });
+});
+
 async function setup() {
   const t = convexTest(schema, modules);
   const ids = await t.run(async (ctx) => {

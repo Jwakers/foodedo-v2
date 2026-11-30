@@ -1,3 +1,7 @@
+import {
+  planIngredientKey,
+  type PlanIngredient,
+} from "@/lib/domain/ingredient-helpers";
 import { savedPlanMealChoices } from "@/features/plan/saved-plan-meal-choices";
 import {
   guestDraftMatchesSavedPlan,
@@ -10,6 +14,7 @@ export type GuestPlanClaimResult =
   | { status: "catalogue_unsupported" };
 
 export type CurrentPlanForGuestClaim = {
+  ingredientsToUse?: PlanIngredient[];
   startDate: string;
   endDate: string;
   mealSlots: Array<{
@@ -57,6 +62,15 @@ function currentPlanMatchesDraft(
   draft: GuestDraft,
   currentPlan: CurrentPlanForGuestClaim,
 ): boolean {
+  if (
+    JSON.stringify(
+      (draft.ingredientsToUse ?? []).map(planIngredientKey).toSorted(),
+    ) !==
+    JSON.stringify(
+      (currentPlan.ingredientsToUse ?? []).map(planIngredientKey).toSorted(),
+    )
+  )
+    return false;
   return guestDraftMatchesSavedPlan(
     draft,
     savedPlanMealChoices({

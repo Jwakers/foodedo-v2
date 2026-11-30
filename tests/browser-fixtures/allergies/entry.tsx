@@ -88,6 +88,10 @@ createRoot(document.getElementById("root")!).render(
         updatedAt: 1,
       }}
       disabled={false}
+      ingredientOptions={[
+        { name: "spinach", shoppingCategory: "fruit_and_veg" },
+        { name: "mushroom", shoppingCategory: "fruit_and_veg" },
+      ]}
     />
     <PlanSetupForm
       title="Plan your week"

@@ -18,6 +18,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { ActivePlanAdjustDrawer } from "@/features/plan/active-plan-adjust-drawer";
 import { PlanMealRow } from "@/features/plan/plan-meal-row";
+import { PlanIngredientReuse } from "@/features/plan/plan-ingredient-reuse";
 import {
   formatGuestPlanSummary,
   formatPlanDateRange,
@@ -37,6 +38,7 @@ import { catalogueMealReferenceKey } from "@/lib/domain/recipes";
 import { NextPlanPrompt } from "@/features/plan/next-plan-prompt";
 
 export type ActiveWeekPlan = {
+  ingredientsToUse?: import("@/lib/domain/ingredient-helpers").PlanIngredient[];
   _id: string;
   startDate: string;
   endDate: string;
@@ -82,6 +84,44 @@ export function ActiveWeek({
   const putMeal = useMutation(api.mealPlans.planMeal);
   const removeMeal = useMutation(api.mealPlans.removeMeal);
   const swapMeal = useMutation(api.mealPlans.swapMeal);
+  const undoMealChange = useMutation(api.mealPlans.undoMealChange);
+  function showMealChange(
+    date: string,
+    undo?: { previousRecipeId: Id<"recipes">; updatedAt: number },
+  ) {
+    toast.success("Meal changed. Your other meals are unchanged.", {
+      duration: 8_000,
+      ...(undo
+        ? {
+            action: {
+              label: "Undo",
+              onClick: () => {
+                void undoMealChange({
+                  ...spaceArgs,
+                  mealPlanId: plan._id as Id<"mealPlans">,
+                  date,
+                  expectedUpdatedAt: undo.updatedAt,
+                  previousRecipeId: undo.previousRecipeId,
+                })
+                  .then((result) => {
+                    if (result.status === "restored")
+                      toast.success("Previous meal restored.");
+                    else
+                      toast.error(
+                        "This week changed. Review the latest week before editing it.",
+                      );
+                  })
+                  .catch(() =>
+                    toast.error(
+                      "Foodedo couldn’t undo that change. Please try again.",
+                    ),
+                  );
+              },
+            },
+          }
+        : {}),
+    });
+  }
   const pinnedReferences = useMemo(() => {
     const references = new Map<
       string,
@@ -212,7 +252,13 @@ export function ActiveWeek({
         context={household ? <ContextSelector /> : null}
         action={
           !isArchived ? (
-            <ActivePlanAdjustDrawer plan={plan} disabled={hasPendingAction} />
+            <ActivePlanAdjustDrawer
+              plan={plan}
+              disabled={hasPendingAction}
+              ingredientOptions={catalogue?.meals.flatMap(
+                (meal) => meal.ingredientNames ?? [],
+              )}
+            />
           ) : null
         }
       />
@@ -271,102 +317,116 @@ export function ActiveWeek({
         </NextPlanPrompt>
       ) : null}
 
-      <ul className="mt-5">
-        {rows.map((row) => (
-          <li key={row.date}>
-            <PlanMealRow
-              key={`${row.date}:${plan.updatedAt}`}
-              row={row}
-              readOnly={isArchived}
-              onRemoveMeal={
-                plan.mealSlots.length > 1
-                  ? async (date) => {
-                      const result = await removeMeal({
-                        ...spaceArgs,
-                        mealPlanId: plan._id as Id<"mealPlans">,
-                        expectedUpdatedAt: plan.updatedAt,
-                        date,
-                      });
-                      if (result.status !== "removed") {
-                        toast.error(
-                          "This week changed. Review the latest week.",
-                        );
-                        throw new Error("Plan changed");
+      <PlanIngredientReuse
+        rows={rows}
+        ingredientsToUse={plan.ingredientsToUse}
+        recipeHrefByDate={recipeHrefByDate}
+      >
+        <ul className="mt-5">
+          {rows.map((row) => (
+            <li key={row.date}>
+              <PlanMealRow
+                key={`${row.date}:${plan.updatedAt}`}
+                row={row}
+                readOnly={isArchived}
+                onRemoveMeal={
+                  plan.mealSlots.length > 1
+                    ? async (date) => {
+                        const result = await removeMeal({
+                          ...spaceArgs,
+                          mealPlanId: plan._id as Id<"mealPlans">,
+                          expectedUpdatedAt: plan.updatedAt,
+                          date,
+                        });
+                        if (result.status !== "removed") {
+                          toast.error(
+                            "This week changed. Review the latest week.",
+                          );
+                          throw new Error("Plan changed");
+                        }
                       }
-                    }
-                  : undefined
-              }
-              onReplaceImportedMeal={async (date, recipeId) => {
-                const result = await putMeal({
-                  ...spaceArgs,
-                  mealPlanId: plan._id as Id<"mealPlans">,
-                  expectedUpdatedAt: plan.updatedAt,
-                  date,
-                  importedRecipeId: recipeId as Id<"recipes">,
-                });
-                if (result.status !== "planned") {
-                  toast.error("This week changed. Review the latest week.");
-                  throw new Error("Plan changed");
+                    : undefined
                 }
-              }}
-              onReplaceMeal={async (date, catalogueMealId) => {
-                const selected = catalogue?.meals.find(
-                  (meal) => meal.id === catalogueMealId,
-                );
-                if (!selected) throw new Error("Recipe unavailable");
-                const result = await putMeal({
-                  ...spaceArgs,
-                  mealPlanId: plan._id as Id<"mealPlans">,
-                  expectedUpdatedAt: plan.updatedAt,
-                  date,
-                  catalogueMealId,
-                  catalogueVersion: selected.version,
-                });
-                if (result.status !== "planned") {
-                  toast.error("This week changed. Review the latest week.");
-                  throw new Error("Plan changed");
-                }
-              }}
-              onChooseMeal={async (date) => {
-                const slot = plan.mealSlots.find((slot) => slot.date === date);
-                if (slot?.slotId) {
-                  const result = await swapMeal({
-                    ...spaceArgs,
-                    mealSlotId: slot.slotId as Id<"mealSlots">,
-                    expectedUpdatedAt: plan.updatedAt,
-                  });
-                  if (result.status !== "swapped")
-                    throw new Error(
-                      "Review the latest week before choosing again.",
-                    );
-                } else {
-                  const candidate = catalogue?.meals.find(
-                    (meal) =>
-                      !plan.mealSlots.some(
-                        (slot) => slot.catalogueMealId === meal.id,
-                      ),
-                  );
-                  if (!candidate)
-                    throw new Error("No matching meal available.");
+                onReplaceImportedMeal={async (date, recipeId) => {
                   const result = await putMeal({
                     ...spaceArgs,
                     mealPlanId: plan._id as Id<"mealPlans">,
                     expectedUpdatedAt: plan.updatedAt,
                     date,
-                    catalogueMealId: candidate.id,
-                    catalogueVersion: candidate.version,
+                    importedRecipeId: recipeId as Id<"recipes">,
+                    includeUndo: true,
                   });
-                  if (result.status !== "planned")
-                    throw new Error(
-                      "Review the latest week before choosing again.",
+                  if (result.status !== "planned") {
+                    toast.error("This week changed. Review the latest week.");
+                    throw new Error("Plan changed");
+                  }
+                  showMealChange(date, result.undo);
+                }}
+                onReplaceMeal={async (date, catalogueMealId) => {
+                  const selected = catalogue?.meals.find(
+                    (meal) => meal.id === catalogueMealId,
+                  );
+                  if (!selected) throw new Error("Recipe unavailable");
+                  const result = await putMeal({
+                    ...spaceArgs,
+                    mealPlanId: plan._id as Id<"mealPlans">,
+                    expectedUpdatedAt: plan.updatedAt,
+                    date,
+                    catalogueMealId,
+                    catalogueVersion: selected.version,
+                    includeUndo: true,
+                  });
+                  if (result.status !== "planned") {
+                    toast.error("This week changed. Review the latest week.");
+                    throw new Error("Plan changed");
+                  }
+                  showMealChange(date, result.undo);
+                }}
+                onChooseMeal={async (date) => {
+                  const slot = plan.mealSlots.find(
+                    (slot) => slot.date === date,
+                  );
+                  if (slot?.slotId) {
+                    const result = await swapMeal({
+                      ...spaceArgs,
+                      mealSlotId: slot.slotId as Id<"mealSlots">,
+                      expectedUpdatedAt: plan.updatedAt,
+                      includeUndo: true,
+                    });
+                    if (result.status !== "swapped")
+                      throw new Error(
+                        "Review the latest week before choosing again.",
+                      );
+                    showMealChange(date, result.undo);
+                  } else {
+                    const candidate = catalogue?.meals.find(
+                      (meal) =>
+                        !plan.mealSlots.some(
+                          (slot) => slot.catalogueMealId === meal.id,
+                        ),
                     );
-                }
-              }}
-              recipeHref={recipeHrefByDate.get(row.date)}
-            />
-          </li>
-        ))}
-      </ul>
+                    if (!candidate)
+                      throw new Error("No matching meal available.");
+                    const result = await putMeal({
+                      ...spaceArgs,
+                      mealPlanId: plan._id as Id<"mealPlans">,
+                      expectedUpdatedAt: plan.updatedAt,
+                      date,
+                      catalogueMealId: candidate.id,
+                      catalogueVersion: candidate.version,
+                    });
+                    if (result.status !== "planned")
+                      throw new Error(
+                        "Review the latest week before choosing again.",
+                      );
+                  }
+                }}
+                recipeHref={recipeHrefByDate.get(row.date)}
+              />
+            </li>
+          ))}
+        </ul>
+      </PlanIngredientReuse>
 
       {isArchived ? null : (
         <div className="mt-4 flex items-center justify-between gap-3 pt-2">

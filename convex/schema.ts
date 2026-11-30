@@ -4,6 +4,7 @@ import {
   catalogueMealStatusValidator,
   recipeContentFields,
   recipeSourceValidator,
+  planIngredientValidator,
   shoppingCategoryValidator,
   recipeImportFailureCodeValidator,
   recipeImportFailureDetailValidator,
@@ -346,6 +347,7 @@ export default defineSchema({
     .index("by_owner_and_status", ["ownerId", "status"])
     .index("by_owner_and_updated_at", ["ownerId", "updatedAt"]),
   mealPlans: defineTable({
+    ingredientsToUse: v.optional(v.array(planIngredientValidator)),
     ownerId: spaceOwner,
     startDate: v.string(),
     endDate: v.string(),

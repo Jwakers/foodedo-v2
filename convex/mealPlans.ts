@@ -1,3 +1,8 @@
+import {
+  prepareIngredientsToUse,
+  planIngredientKey,
+} from "../src/lib/domain/ingredient-helpers";
+import { planIngredientValidator } from "./lib/recipeValidators";
 import { ConvexError, v } from "convex/values";
 import {
   addDaysToPlanDate,
@@ -226,9 +231,13 @@ export const swapMeal = mutation({
     ...spaceArgs,
     mealSlotId: v.id("mealSlots"),
     expectedUpdatedAt: v.optional(v.number()),
+    includeUndo: v.optional(v.boolean()),
   },
   returns: swapResultValidator,
-  handler: async (ctx, { mealSlotId, householdId, expectedUpdatedAt }) => {
+  handler: async (
+    ctx,
+    { mealSlotId, householdId, expectedUpdatedAt, includeUndo },
+  ) => {
     const ownerId = await requireSpace(ctx, householdId);
     const mealSlot = await ctx.db.get(mealSlotId);
     if (mealSlot === null || mealSlot.ownerId !== ownerId) {
@@ -272,6 +281,7 @@ export const swapMeal = mutation({
         .filter((slot) => slot._id !== mealSlot._id)
         .map((slot) => recipesBySlot.get(slot._id)!),
       numberOfMeals: 1,
+      ingredientsToUse: mealPlan.ingredientsToUse,
       variationKey: `swap:${mealPlan._id}:${mealPlan.updatedAt}:${mealSlot._id}:${currentCandidateKey}`,
     });
     const replacement = candidatePool.byKey.get(replacementKey!);
@@ -311,7 +321,12 @@ export const swapMeal = mutation({
     await ctx.db.patch(mealPlan._id, { updatedAt });
     await syncShoppingListForPlan(ctx, ownerId, mealPlan._id);
 
-    return { status: "swapped" } as const;
+    return {
+      status: "swapped",
+      ...(includeUndo && replacement.key !== currentCandidateKey
+        ? { undo: { previousRecipeId: currentRecipe._id, updatedAt } }
+        : {}),
+    } as const;
   },
 });
 
@@ -325,6 +340,7 @@ export const planMeal = mutation({
     catalogueMealId: v.optional(v.string()),
     catalogueVersion: v.optional(v.number()),
     importedRecipeId: v.optional(v.id("recipes")),
+    includeUndo: v.optional(v.boolean()),
   },
   returns: planMealResultValidator,
   handler: async (ctx, args) => {
@@ -415,6 +431,8 @@ export const planMeal = mutation({
         updatedAt,
       });
     }
+    let undo:
+      { previousRecipeId: Id<"recipes">; updatedAt: number } | undefined;
     if (existingSlot) {
       const oldRecipe = await ctx.db.get(existingSlot.recipeId);
       if (
@@ -430,6 +448,8 @@ export const planMeal = mutation({
           outcome: "dismissed",
           updatedAt,
         });
+        if (args.includeUndo)
+          undo = { previousRecipeId: oldRecipe._id, updatedAt };
       }
     }
     await recordMealSelectionOutcome(ctx, {
@@ -443,7 +463,68 @@ export const planMeal = mutation({
     await ctx.db.patch(mealPlan._id, { updatedAt });
     await syncShoppingListForPlan(ctx, ownerId, mealPlan._id);
 
-    return { status: "planned" } as const;
+    return { status: "planned", ...(undo ? { undo } : {}) } as const;
+  },
+});
+
+/** Undo only the latest recorded meal change, in the caller's current space. */
+export const undoMealChange = mutation({
+  args: {
+    ...spaceArgs,
+    mealPlanId: v.id("mealPlans"),
+    expectedUpdatedAt: v.number(),
+    date: v.string(),
+    previousRecipeId: v.id("recipes"),
+  },
+  returns: v.object({
+    status: v.union(
+      v.literal("restored"),
+      v.literal("plan_changed"),
+      v.literal("plan_unavailable"),
+    ),
+  }),
+  handler: async (ctx, args) => {
+    const ownerId = await requireSpace(ctx, args.householdId);
+    const active = await resolveExpectedActivePlan(ctx, ownerId, args);
+    if (active.status !== "ready") return { status: "plan_changed" } as const;
+    const recipe = await ctx.db.get(args.previousRecipeId);
+    if (!recipe || recipe.ownerId !== ownerId)
+      return { status: "plan_unavailable" } as const;
+    const key = recipeSelectionKey(recipe);
+    const rejected = await ctx.db
+      .query("mealSelectionFeedback")
+      .withIndex("by_plan_date_candidate", (q) =>
+        q
+          .eq("mealPlanId", args.mealPlanId)
+          .eq("date", args.date)
+          .eq("candidateKey", key),
+      )
+      .unique();
+    // This proves the snapshot was removed by precisely the change being undone.
+    if (
+      !rejected ||
+      rejected.outcome !== "dismissed" ||
+      rejected.updatedAt !== args.expectedUpdatedAt
+    )
+      return { status: "plan_unavailable" } as const;
+    const slots = await getPlanSlots(ctx, args.mealPlanId);
+    const slot = slots.find((slot) => slot.date === args.date);
+    if (!slot || slot.status !== "planned")
+      return { status: "plan_unavailable" } as const;
+    const updatedAt = nextMealPlanUpdatedAt(active.mealPlan);
+    await ctx.db.patch(slot._id, { recipeId: recipe._id, updatedAt });
+    await ctx.db.patch(args.mealPlanId, { updatedAt });
+    // Undo cancels the rejection; it is not a new dislike of the replacement.
+    await recordMealSelectionOutcome(ctx, {
+      ownerId,
+      mealPlanId: args.mealPlanId,
+      date: args.date,
+      candidateKey: key,
+      outcome: "kept",
+      updatedAt,
+    });
+    await syncShoppingListForPlan(ctx, ownerId, args.mealPlanId);
+    return { status: "restored" } as const;
   },
 });
 
@@ -580,6 +661,7 @@ export const applyRegenerationProposal = mutation({
     await archiveShoppingListForPlan(ctx, ownerId, mealPlan._id, updatedAt);
     const mealPlanId = await createPlanFromRecipeChoices(ctx, {
       ownerId,
+      ingredientsToUse: mealPlan.ingredientsToUse,
       mealChoices: proposal.mealChoices,
       startDate: mealPlan.startDate,
       endDate: mealPlan.endDate,
@@ -653,6 +735,7 @@ export const adjustActivePlan = mutation({
     startDate: v.string(),
     servings: v.number(),
     persistForFuture: v.boolean(),
+    ingredientsToUse: v.optional(v.array(planIngredientValidator)),
   },
   returns: adjustActivePlanResultValidator,
   handler: async (ctx, args) => {
@@ -667,6 +750,16 @@ export const adjustActivePlan = mutation({
       return { status: "plan_changed" } as const;
     }
 
+    const ingredientsToUse =
+      args.ingredientsToUse === undefined
+        ? (mealPlan.ingredientsToUse ?? [])
+        : prepareIngredientsToUse(args.ingredientsToUse);
+    const previousIngredientKeys = new Set(
+      (mealPlan.ingredientsToUse ?? []).map(planIngredientKey),
+    );
+    const newlySelectedIngredientKeys = ingredientsToUse
+      .map(planIngredientKey)
+      .filter((key) => !previousIngredientKeys.has(key));
     const currentPlanDays =
       planDayOffset(mealPlan.startDate, mealPlan.endDate) + 1;
     if (currentPlanDays < 1 || currentPlanDays > maximumPlanSlots) {
@@ -692,7 +785,7 @@ export const adjustActivePlan = mutation({
       const candidates = await selectAdditionalPlanCandidates(
         ctx,
         ownerId,
-        mealPlan,
+        { ...mealPlan, ingredientsToUse },
         mealSlots,
         addedDays,
         args.planDays,
@@ -762,6 +855,7 @@ export const adjustActivePlan = mutation({
       startDate: args.startDate,
       endDate: addDaysToPlanDate(args.startDate, args.planDays - 1),
       servings: args.servings,
+      ...(args.ingredientsToUse === undefined ? {} : { ingredientsToUse }),
       updatedAt,
     });
 
@@ -780,7 +874,9 @@ export const adjustActivePlan = mutation({
     }
 
     await recordKeptPlanMeals(ctx, ownerId, mealPlan._id, updatedAt);
-    await syncShoppingListForPlan(ctx, ownerId, mealPlan._id);
+    await syncShoppingListForPlan(ctx, ownerId, mealPlan._id, {
+      newlySelectedIngredientKeys,
+    });
 
     return { status: "adjusted", addedDays, removedDates } as const;
   },
@@ -791,6 +887,7 @@ export const claimGuestDraft = mutation({
     ...spaceArgs,
     expectedPlanId: v.optional(v.union(v.id("mealPlans"), v.null())),
     expectedUpdatedAt: v.optional(v.number()),
+    ingredientsToUse: v.optional(v.array(planIngredientValidator)),
     claimKey: v.string(),
     schemaVersion: v.literal(GUEST_DRAFT_SCHEMA_VERSION),
     planStartDate: v.string(),
@@ -804,6 +901,7 @@ export const claimGuestDraft = mutation({
   handler: async (
     ctx,
     {
+      ingredientsToUse,
       claimKey,
       planStartDate,
       servings,
@@ -816,6 +914,7 @@ export const claimGuestDraft = mutation({
   ) => {
     const ownerId = await requireSpace(ctx, householdId);
     const actorId = await requireUserId(ctx);
+    const selectedIngredients = prepareIngredientsToUse(ingredientsToUse ?? []);
     const validation = await validateGuestPlan(ctx, {
       claimKey,
       planStartDate,
@@ -884,6 +983,7 @@ export const claimGuestDraft = mutation({
       startDate: planStartDate,
       servings,
       mealChoices,
+      ingredientsToUse: selectedIngredients,
       createdAt: claimedAt,
     });
 

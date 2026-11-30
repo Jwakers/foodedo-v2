@@ -2,6 +2,7 @@ import { getDraftSpaceKey } from "@/lib/platform/draft-space";
 import type { PlanDays } from "@/lib/domain/guest-draft";
 
 export type PrePlanSetup = {
+  ingredientsToUse?: import("@/lib/domain/ingredient-helpers").PlanIngredient[];
   planDays: PlanDays;
   startDate: string;
   servings: number;

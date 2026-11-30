@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import { useAllergies } from "@/features/allergies/allergy-context";
 import { isAllergyEligible } from "@/lib/domain/allergies";
+import { ingredientKeysForMeal } from "@/lib/domain/ingredient-helpers";
+import { reuseIngredientKeys } from "@/lib/domain/ingredient-reuse";
 import { track } from "@/lib/analytics";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -171,10 +173,19 @@ export function PlanSetupPage({
       }
       const meals = eligibleMeals.map((meal) => {
         const signal = signalsById.get(meal.id);
+        const selectionMeal =
+          firstMeal === meal.id
+            ? (pinned?.find((pinnedMeal) => pinnedMeal.id === firstMeal) ??
+              meal)
+            : meal;
         return {
           catalogueMealId: meal.id,
           catalogueVersion: meal.version,
-          proteinCategory: meal.proteinCategory,
+          proteinCategory: selectionMeal.proteinCategory,
+          ingredientKeys: ingredientKeysForMeal(selectionMeal),
+          reuseIngredientKeys: reuseIngredientKeys(
+            selectionMeal.reuseIngredients ?? [],
+          ),
           isSaved: values.prioritiseSavedRecipes && (signal?.isSaved ?? false),
           savedByMemberKeys: values.prioritiseSavedRecipes
             ? signal?.savedByMemberKeys
@@ -205,6 +216,7 @@ export function PlanSetupPage({
         ],
       };
       const options = {
+        ingredientsToUse: values.ingredientsToUse,
         catalogue: contract,
         reviewSource: isAuthenticated
           ? bindReviewSource(current ?? null)
@@ -262,6 +274,9 @@ export function PlanSetupPage({
     <PlanSetupForm
       key={`${spaceKey}:${next}`}
       initialSetup={initialSetup}
+      ingredientOptions={catalogue.meals.flatMap(
+        (meal) => meal.ingredientNames ?? [],
+      )}
       title={next ? "Plan your next week" : "Plan your week"}
       description={
         next

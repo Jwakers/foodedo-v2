@@ -36,4 +36,6 @@ export type PlanCandidate = MealPreferenceSignals & {
   cookMinutes: number | null;
   proteinCategory: Doc<"recipes">["proteinCategory"];
   isSaved: boolean;
+  reuseIngredientKeys?: readonly string[];
+  ingredientKeys?: readonly string[];
 };

@@ -1,7 +1,9 @@
+import { planIngredientKey } from "../../src/lib/domain/ingredient-helpers";
 import { internal } from "../_generated/api";
 import {
   deriveShoppingListItems,
   shoppingItemIdentityKey,
+  shoppingRequirementsKey,
   SHOPPING_LIST_LIMITS,
 } from "../../src/lib/domain/shopping-list";
 import { recipeServingModel } from "../../src/lib/domain/ingredient-scaling";
@@ -93,6 +95,7 @@ export async function syncShoppingListForPlan(
   ctx: MutationCtx,
   ownerId: SpaceId,
   mealPlanId: Id<"mealPlans">,
+  options: { newlySelectedIngredientKeys?: readonly string[] } = {},
 ) {
   const mealPlan = await ctx.db.get(mealPlanId);
   if (mealPlan === null || mealPlan.ownerId !== ownerId) {
@@ -137,6 +140,9 @@ export async function syncShoppingListForPlan(
     });
   }
 
+  const ingredientsAtHome = new Set(
+    (mealPlan.ingredientsToUse ?? []).map(planIngredientKey),
+  );
   const derivedItems = deriveShoppingListItems(recipes);
   if (derivedItems.length > SHOPPING_LIST_LIMITS.items) {
     throw new Error("The shopping list exceeds the supported item limit.");
@@ -218,7 +224,8 @@ export async function syncShoppingListForPlan(
         sources: nextItem.sources,
         origin: "derived",
         treatment: nextItem.treatment,
-        included: nextItem.treatment === "required",
+        included:
+          nextItem.treatment === "required" || ingredientsAtHome.has(key),
         checked: false,
         order,
         createdAt: changedAt,
@@ -227,14 +234,20 @@ export async function syncShoppingListForPlan(
       continue;
     }
 
+    const recheckAtHome =
+      ingredientsAtHome.has(key) &&
+      shoppingRequirementsKey(nextItem.name, existingItem.sources ?? []) !==
+        shoppingRequirementsKey(nextItem.name, nextItem.sources);
     const included =
-      nextItem.treatment === "required"
+      nextItem.treatment === "required" ||
+      options.newlySelectedIngredientKeys?.includes(key)
         ? true
         : existingItem.treatment === "staple"
           ? existingItem.included
           : existingItem.checked;
     await ctx.db.patch(existingItem._id, {
       ...mergedState,
+      ...(recheckAtHome ? { checked: false, deletedAt: undefined } : {}),
       name: nextItem.name,
       displayName: nextItem.displayName,
       category: nextItem.category,

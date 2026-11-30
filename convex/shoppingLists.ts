@@ -1,3 +1,8 @@
+import {
+  planIngredientKey,
+  type PlanIngredient,
+} from "../src/lib/domain/ingredient-helpers";
+import { shoppingItemIdentityKey } from "../src/lib/domain/shopping-list";
 import { recipeServingModel } from "../src/lib/domain/ingredient-scaling";
 import { withStepIngredientMappings } from "../src/lib/domain/step-ingredients";
 import { ConvexError, v } from "convex/values";
@@ -25,6 +30,7 @@ const shoppingTreatmentValidator = v.union(
 );
 
 const shoppingListItemViewValidator = v.object({
+  isFromIngredientsToUse: v.optional(v.boolean()),
   _id: v.id("shoppingListItems"),
   name: v.string(),
   displayName: v.string(),
@@ -172,7 +178,13 @@ export const getCurrent = query({
           planLists.length > 1 || list.mealPlanUpdatedAt !== mealPlan.updatedAt,
         items: await Promise.all(
           items.map((item) =>
-            shoppingItemView(ctx, item, mealSlots, mealPlan.servings ?? 2),
+            shoppingItemView(
+              ctx,
+              item,
+              mealSlots,
+              mealPlan.servings ?? 2,
+              mealPlan.ingredientsToUse,
+            ),
           ),
         ),
       },
@@ -291,7 +303,13 @@ export const getById = query({
       status: mealPlan.status,
       items: await Promise.all(
         items.map((item) =>
-          shoppingItemView(ctx, item, mealSlots, mealPlan.servings ?? 2),
+          shoppingItemView(
+            ctx,
+            item,
+            mealSlots,
+            mealPlan.servings ?? 2,
+            mealPlan.ingredientsToUse,
+          ),
         ),
       ),
     };
@@ -537,6 +555,7 @@ async function shoppingItemView(
   item: Doc<"shoppingListItems">,
   mealSlots: Doc<"mealSlots">[],
   requestedServings: number,
+  ingredientsToUse: readonly PlanIngredient[] = [],
 ) {
   const sources = (
     item.sources ??
@@ -547,6 +566,13 @@ async function shoppingItemView(
   }));
   return {
     _id: item._id,
+    isFromIngredientsToUse:
+      item.origin === "derived" &&
+      ingredientsToUse.some(
+        (ingredient) =>
+          planIngredientKey(ingredient) ===
+          shoppingItemIdentityKey(item.name, item.category ?? "other"),
+      ),
     name: item.name,
     displayName:
       sources.length > 0

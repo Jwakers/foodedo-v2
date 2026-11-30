@@ -29,6 +29,45 @@ The selector itself truncates supplied history to four plans. This keeps the
 policy bounded even if an adapter accidentally provides more data, and keeps
 the client and server on the same recency model.
 
+## Ingredient reuse
+
+The approved [Paper ingredient-reuse journey](https://app.paper.design/file/01M0FD2K4HNTJZ5MET5T0CNYP7/p-7-0)
+adds a small automatic preference, shared by guest and authenticated selection.
+Each confidently matched perishable already represented by exactly one distinct
+meal earns `+6`, capped at `+12` per candidate. A third use earns no extra score.
+Protein variety (`+30`), saved preferences and existing eligibility rules remain
+independent. Allergy filtering happens before automatic selection; reuse cannot
+reintroduce an excluded meal.
+
+`ingredient-reuse.ts` owns a deliberately narrow whole-name allowlist, using
+Shopping's existing alias and category identities. Conflicting frozen, dried,
+tinned and other product-form qualifiers are excluded. Unknown ingredients stay
+valid without earning reuse points. Read models carry only matching ingredient
+lines as optional derived `reuseIngredients`; authored recipes, plan storage and
+schema are unchanged. Saved plans use their owned recipe snapshots, including
+imports and edited catalogue copies, rather than public revisions for quantities.
+
+Review and Week expose one **Shared ingredients** sheet when at least two
+distinct meals share a recognised ingredient. Totals use the existing serving
+model and Shopping aggregation, including minimum servings and `source_only`.
+Incompatible quantities stay separate. Repeated copies of the same meal do not
+manufacture a reuse claim. Swap results show named ingredients from the plan’s selected ingredients and rank loaded
+recommended results by protein variety and the same bounded reuse preference;
+explicit time/cost sorts retain server order. No pantry, expiry, pack-size, cost
+saving or actual-waste inference is made.
+
+Saved-plan changes may request a small undo receipt. `undoMealChange` validates
+space access, exact plan revision, owned snapshot and the corresponding latest
+dismissal before restoring and reconciling Shopping atomically. Undo cancels the
+old rejection without recording a new dislike of the replacement. Receipts are
+local UI data; no undo table is needed.
+
+The approved [ingredient helpers](./ingredient-helpers.md) also prioritise explicit
+plan-local ingredients: `+75` for each newly covered ingredient (up to three),
+plus `+15` for each matching ingredient (up to three). Coverage takes precedence
+over the smaller automatic reuse preference. Eligibility and allergy assistance
+remain separate constraints. Quantities and inventory are never inferred.
+
 Single-meal choices and extensions include the meals being
 retained as scoring context. Their protein categories and represented members
 count toward variety and household balance, but they are not returned as new

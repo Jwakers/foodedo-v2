@@ -20,6 +20,7 @@ vi.mock("@/features/allergies/allergy-context", () => ({
   useAllergies: () => allergies,
 }));
 import { PlanMealSwap } from "@/features/plan/plan-meal-swap";
+import { PlanIngredientReuse } from "@/features/plan/plan-ingredient-reuse";
 import { api } from "../../convex/_generated/api";
 
 const meals = Array.from({ length: 20 }, (_, index) => ({
@@ -27,6 +28,72 @@ const meals = Array.from({ length: 20 }, (_, index) => ({
   title: `Recipe ${index}`,
   proteinCategory: "meat-free",
 })) as CatalogueMealSummary[];
+
+test("recommended swaps retain ordering, show named ingredient tags, and omit ambiguous sharing labels", () => {
+  const spinach = [
+    {
+      id: "spinach",
+      name: "spinach",
+      shoppingCategory: "fruit_and_veg" as const,
+      quantity: "100",
+      unit: "g",
+    },
+  ];
+  const candidates = [
+    { ...meals[0]!, title: "Plain meal", proteinCategory: "fish" as const },
+    {
+      ...meals[1]!,
+      title: "Shared match",
+      proteinCategory: "fish" as const,
+      reuseIngredients: spinach,
+    },
+  ];
+  query.mockReturnValue({
+    results: candidates,
+    status: "Exhausted",
+    loadMore: vi.fn(),
+  });
+  const show = (sort: "recommended" | "quickest") =>
+    renderToStaticMarkup(
+      <PlanIngredientReuse
+        ingredientsToUse={[
+          { name: "spinach", shoppingCategory: "fruit_and_veg" },
+        ]}
+        rows={[
+          {
+            kind: "planned",
+            date: "2026-11-11",
+            durationLabel: null,
+            meal: {
+              ...meals[2]!,
+              title: "Pasta primavera",
+              proteinCategory: "chicken",
+              reuseIngredients: spinach,
+            },
+          },
+        ]}
+      >
+        <PlanMealSwap
+          date="2026-11-12"
+          sort={sort}
+          onSwap={vi.fn()}
+          onOpenPreview={vi.fn()}
+        />
+      </PlanIngredientReuse>,
+    );
+  const recommended = show("recommended");
+  expect(recommended.indexOf("Shared match")).toBeLessThan(
+    recommended.indexOf("Plain meal"),
+  );
+  expect(recommended).toContain("Ingredients you said you have");
+  expect(recommended).toContain("lucide-leaf");
+  expect(recommended).toContain("Spinach");
+  expect(recommended).not.toContain("Shares spinach with Pasta primavera");
+  const explicit = show("quickest");
+  expect(explicit.indexOf("Plain meal")).toBeLessThan(
+    explicit.indexOf("Shared match"),
+  );
+});
 const render = (props: Partial<Parameters<typeof PlanMealSwap>[0]> = {}) =>
   renderToStaticMarkup(
     <PlanMealSwap
@@ -55,7 +122,12 @@ test("picker requests bounded catalogue pages with server-side filtering and sor
   const html = render({ filters, sort: "quickest", currentMeal: meals[0] });
   expect(query).toHaveBeenCalledWith(
     api.catalogue.list,
-    { ...filters, sort: "quickest", searchQuery: "" },
+    {
+      ...filters,
+      excludedPlanningKeys: ["catalogue:meal-0"],
+      sort: "quickest",
+      searchQuery: "",
+    },
     { initialNumItems: 20 },
   );
   expect(html).not.toContain('aria-label="Select Recipe 0"');
@@ -160,4 +232,144 @@ test("guest picker never requests personal imports even when given an imported s
   });
   expect(html).not.toContain('aria-label="Recipe sources"');
   expect(html).toContain('aria-label="Select Recipe 0"');
+});
+
+test("shared counts appear only with the sharing filter and combine with named pantry matches", () => {
+  const spinach = {
+    name: "spinach",
+    shoppingCategory: "fruit_and_veg" as const,
+  };
+  const rice = { name: "rice", shoppingCategory: "pantry" as const };
+  const oil = { name: "olive oil", shoppingCategory: "pantry" as const };
+  const candidate = {
+    ...meals[0]!,
+    ingredientNames: [spinach, rice, rice, oil],
+  };
+  query.mockReturnValue({
+    results: [candidate],
+    status: "Exhausted",
+    loadMore: vi.fn(),
+  });
+  const show = (enabled: boolean) =>
+    renderToStaticMarkup(
+      <PlanIngredientReuse
+        ingredientsToUse={[spinach]}
+        rows={[
+          {
+            kind: "planned",
+            date: "2026-11-11",
+            durationLabel: null,
+            meal: { ...meals[2]!, ingredientNames: [spinach, rice, oil] },
+          },
+          {
+            kind: "planned",
+            date: "2026-11-12",
+            durationLabel: null,
+            meal: {
+              ...meals[3]!,
+              ingredientNames: [
+                { name: "carrot", shoppingCategory: "fruit_and_veg" },
+              ],
+            },
+          },
+        ]}
+      >
+        <PlanMealSwap
+          date="2026-11-12"
+          filters={{
+            under30Minutes: false,
+            budgetFriendly: false,
+            proteinCategories: [],
+            usesWhatYouHave: true,
+            sharesWithPlan: enabled,
+          }}
+          onSwap={vi.fn()}
+          onOpenPreview={vi.fn()}
+        />
+      </PlanIngredientReuse>,
+    );
+  expect(show(false)).not.toContain("Shares 2 ingredients");
+  const enabled = show(true);
+  expect(enabled).toContain("Shares 2 ingredients");
+  expect(enabled).not.toContain("% match");
+  expect(enabled).toContain("Ingredients you said you have");
+  const call = query.mock.calls.findLast(
+    ([ref, args]) =>
+      getFunctionName(ref) === "catalogue:list" && args.sharedIngredientKeys,
+  );
+  expect(call?.[1]).toMatchObject({
+    ingredientKeys: ["spinach\0fruit_and_veg"],
+  });
+  expect(call?.[1].sharedIngredientKeys).toHaveLength(2);
+  query.mockClear();
+  expect(show(false)).not.toContain("Shares 2 ingredients");
+  expect(query.mock.calls[0]?.[1]).not.toHaveProperty("sharedIngredientKeys");
+});
+
+test("manual replacements exclude every planned recipe and retain global percentage order when sharing is active", () => {
+  const spinach = {
+    name: "spinach",
+    shoppingCategory: "fruit_and_veg" as const,
+  };
+  query.mockReturnValue({
+    results: [
+      {
+        ...meals[4]!,
+        title: "High coverage",
+        proteinCategory: "meat-free",
+        ingredientNames: [spinach],
+      },
+      {
+        ...meals[5]!,
+        title: "Lower coverage",
+        proteinCategory: "fish",
+        ingredientNames: [spinach],
+      },
+      meals[0]!,
+      meals[1]!,
+    ],
+    status: "Exhausted",
+    loadMore: vi.fn(),
+  });
+  const html = renderToStaticMarkup(
+    <PlanIngredientReuse
+      rows={[
+        {
+          kind: "planned",
+          date: "2026-11-11",
+          durationLabel: null,
+          meal: { ...meals[0]!, ingredientNames: [spinach] },
+        },
+        {
+          kind: "planned",
+          date: "2026-11-12",
+          durationLabel: null,
+          meal: meals[1]!,
+        },
+      ]}
+    >
+      <PlanMealSwap
+        date="2026-11-12"
+        currentMeal={meals[1]}
+        filters={{
+          under30Minutes: false,
+          budgetFriendly: false,
+          proteinCategories: [],
+          sharesWithPlan: true,
+        }}
+        onSwap={vi.fn()}
+        onOpenPreview={vi.fn()}
+      />
+    </PlanIngredientReuse>,
+  );
+  expect(html).not.toContain('aria-label="Select Recipe 0"');
+  expect(html).not.toContain('aria-label="Select Recipe 1"');
+  expect(html.indexOf("High coverage")).toBeLessThan(
+    html.indexOf("Lower coverage"),
+  );
+  expect(html).toContain("Highest ingredient match first");
+  expect(query.mock.calls[0]?.[1].excludedPlanningKeys).toEqual([
+    "catalogue:meal-0",
+    "catalogue:meal-1",
+  ]);
 });

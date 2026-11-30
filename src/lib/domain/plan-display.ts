@@ -3,6 +3,7 @@ import {
   catalogueMealReferenceKey,
   type CatalogueMealSummary,
   type ProteinCategory,
+  type RecipeIngredientLine,
 } from "./recipes";
 
 export type GuestPlanMealRow = {
@@ -181,6 +182,11 @@ export function summarizeGuestPlanDraft(draft: GuestDraft) {
 }
 
 export type ActivePlanWeekSlot = {
+  planningKey?: string;
+  recipeId?: string;
+  ingredientNames?: import("./ingredient-helpers").PlanIngredient[];
+  reuseIngredients?: RecipeIngredientLine[];
+  proteinCategory?: ProteinCategory;
   allergenIds?: string[];
   possibleAllergenIds?: string[];
   servings?: number;
@@ -247,7 +253,7 @@ export function resolveActivePlanWeekRows({
             )
           : mealsById?.get(slot.catalogueMealId);
     const fallbackMeal: CatalogueMealSummary = catalogueMeal ?? {
-      id: slot.catalogueMealId ?? `slot:${date}`,
+      id: slot.catalogueMealId ?? slot.recipeId ?? `slot:${date}`,
       version: slot.catalogueVersion ?? 1,
       slug: slot.catalogueMealSlug ?? `slot-${date}`,
       position: 0,
@@ -261,6 +267,12 @@ export function resolveActivePlanWeekRows({
 
     const meal = {
       ...fallbackMeal,
+      title: slot.title,
+      // A saved snapshot is authoritative even if the public recipe has changed.
+      planningKey: slot.planningKey,
+      ingredientNames: slot.ingredientNames,
+      reuseIngredients: slot.reuseIngredients,
+      proteinCategory: slot.proteinCategory ?? fallbackMeal.proteinCategory,
       allergenIds: slot.allergenIds ?? fallbackMeal.allergenIds,
       possibleAllergenIds:
         slot.possibleAllergenIds ?? fallbackMeal.possibleAllergenIds,

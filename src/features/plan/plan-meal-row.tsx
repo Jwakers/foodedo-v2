@@ -1,5 +1,8 @@
 "use client";
 
+import { matchingPlanIngredients } from "@/lib/domain/ingredient-helpers";
+import { usePlanIngredients } from "./plan-ingredient-reuse";
+import { PlanIngredientTags } from "./plan-ingredients";
 import { useAllergies } from "@/features/allergies/allergy-context";
 import { allergyWarningText } from "@/features/allergies/allergy-warning";
 import { TriangleAlert } from "lucide-react";
@@ -9,7 +12,7 @@ import { minimumServingsNotice } from "@/lib/domain/ingredient-scaling";
 import { ChevronRight, Ellipsis, Minus, Plus } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useId, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -139,6 +142,9 @@ function PlannedMealRow({
   readOnly: boolean;
   recipeHref?: string;
 }) {
+  const ingredientDescriptionId = useId();
+  const hasIngredients =
+    matchingPlanIngredients(row.meal, usePlanIngredients()).length > 0;
   const { effectiveIds } = useAllergies();
   const allergyLabel = allergyWarningText(row.meal, effectiveIds);
   const servingNotice =
@@ -196,6 +202,7 @@ function PlannedMealRow({
             />
           </p>
         ) : null}
+        <PlanIngredientTags id={ingredientDescriptionId} meal={row.meal} />
       </div>
     </>
   );
@@ -206,6 +213,9 @@ function PlannedMealRow({
         <Link
           href={recipeHref}
           aria-label={`View ${formatRecipeHeading(row.meal.title)} recipe`}
+          aria-describedby={
+            hasIngredients ? ingredientDescriptionId : undefined
+          }
           className="flex min-w-0 flex-1 items-center gap-2.5 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cadmium"
         >
           {summary}
@@ -416,6 +426,7 @@ function PlanMealActionsDrawer({
 
           <DrawerStackView id={planMealDrawerViews.filters} layout="hug">
             <PlanMealFilters
+              date={date}
               meals={recipeSource === "Your imports" ? undefined : candidates}
               filters={recipeFilters}
               sort={recipeSort}

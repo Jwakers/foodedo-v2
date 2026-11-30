@@ -1,3 +1,4 @@
+import type { PlanIngredient } from "@/lib/domain/ingredient-helpers";
 import type { MealPreferenceSignals } from "@/lib/domain/meal-selection-signals";
 import type { SavedPlanMealChoice } from "@/features/plan/saved-plan-meal-choices";
 import { clearPendingPrePlanSetup } from "@/features/plan/pre-plan-setup-store";
@@ -40,6 +41,8 @@ export type GuestCatalogueContract = {
     catalogueVersion: number;
     proteinCategory?: ProteinCategory;
     isSaved?: boolean;
+    reuseIngredientKeys?: readonly string[];
+    ingredientKeys?: readonly string[];
   })[];
   /** Current public choices for explicit manual selection, including warnings. */
   selectableMeals?: GuestCatalogueContract["currentMeals"];
@@ -247,6 +250,7 @@ export async function ensureGuestPlanDraft({
 
 /** Starts a pre-plan draft from the settings the user just applied. */
 export async function beginConfiguredGuestPlanDraft({
+  ingredientsToUse,
   reviewSource,
   catalogue,
   planStartDate,
@@ -259,6 +263,7 @@ export async function beginConfiguredGuestPlanDraft({
   now = Date.now(),
   store = guestDraftStore(),
 }: {
+  ingredientsToUse?: PlanIngredient[];
   reviewSource?: GuestDraft["reviewSource"];
   catalogue: GuestCatalogueContract;
   planStartDate: string;
@@ -280,6 +285,7 @@ export async function beginConfiguredGuestPlanDraft({
     return {
       draft: {
         ...createGuestDraft({
+          ingredientsToUse,
           planStartDate,
           planDays,
           servings,
@@ -327,6 +333,7 @@ export async function beginGuestPlanDraftWithMeal({
  * and is replaced with a fresh plan.
  */
 export async function beginNextGuestPlanDraft({
+  ingredientsToUse,
   reviewSource,
   catalogue,
   selectionSignals = [],
@@ -338,6 +345,7 @@ export async function beginNextGuestPlanDraft({
   servings = 4,
   store = guestDraftStore(),
 }: {
+  ingredientsToUse?: PlanIngredient[];
   reviewSource?: GuestDraft["reviewSource"];
   catalogue: GuestCatalogueContract;
   selectionSignals?: readonly CatalogueSelectionSignal[];
@@ -361,7 +369,9 @@ export async function beginNextGuestPlanDraft({
       existing.acceptedAt === undefined &&
       JSON.stringify(existing.reviewSource) === JSON.stringify(reviewSource) &&
       existing.planDays === planDays &&
-      existing.servings === servings
+      existing.servings === servings &&
+      JSON.stringify(existing.ingredientsToUse ?? []) ===
+        JSON.stringify(ingredientsToUse ?? [])
     ) {
       const rebased = rebaseGuestPlanStartDate(existing, planStartDate, now);
       const repaired = fillLegacyGeneratedFreeDay(rebased, catalogueMeals, now);
@@ -371,6 +381,7 @@ export async function beginNextGuestPlanDraft({
     return {
       draft: {
         ...createGuestDraft({
+          ingredientsToUse,
           planStartDate,
           planDays,
           servings,
@@ -717,6 +728,9 @@ export function guestPlanClaimMutationArgs(draft: GuestDraft) {
   }
 
   return {
+    ...(draft.ingredientsToUse?.length
+      ? { ingredientsToUse: draft.ingredientsToUse }
+      : {}),
     claimKey: draft.claim.key,
     schemaVersion: GUEST_DRAFT_SCHEMA_VERSION,
     planStartDate: draft.planStartDate,
@@ -786,6 +800,8 @@ function isSameDraftRevision(
   if (
     current.createdAt !== expected.createdAt ||
     current.servings !== expected.servings ||
+    JSON.stringify(current.ingredientsToUse ?? []) !==
+      JSON.stringify(expected.ingredientsToUse ?? []) ||
     JSON.stringify(current.reviewSource) !==
       JSON.stringify(expected.reviewSource) ||
     current.schemaVersion !== expected.schemaVersion ||

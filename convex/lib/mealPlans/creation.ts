@@ -45,12 +45,14 @@ export async function resolveRecipeReference(
 export async function createPlanFromGuestMealChoices(
   ctx: MutationCtx,
   {
+    ingredientsToUse,
     ownerId,
     startDate,
     servings,
     mealChoices,
     createdAt,
   }: {
+    ingredientsToUse?: import("../../../src/lib/domain/ingredient-helpers").PlanIngredient[];
     ownerId: SpaceId;
     startDate: string;
     servings: number;
@@ -80,6 +82,7 @@ export async function createPlanFromGuestMealChoices(
   }
 
   const mealPlanId = await ctx.db.insert("mealPlans", {
+    ingredientsToUse,
     ownerId,
     startDate,
     endDate: addDaysToPlanDate(startDate, mealChoices.length - 1),
@@ -115,6 +118,7 @@ export async function createPlanFromGuestMealChoices(
 export async function createPlanFromRecipeChoices(
   ctx: MutationCtx,
   {
+    ingredientsToUse,
     ownerId,
     mealChoices,
     startDate,
@@ -122,6 +126,7 @@ export async function createPlanFromRecipeChoices(
     servings,
     createdAt,
   }: {
+    ingredientsToUse?: import("../../../src/lib/domain/ingredient-helpers").PlanIngredient[];
     ownerId: SpaceId;
     mealChoices: readonly PlanRecipeChoice[];
     startDate: string;
@@ -137,6 +142,7 @@ export async function createPlanFromRecipeChoices(
   }
 
   const mealPlanId = await ctx.db.insert("mealPlans", {
+    ingredientsToUse,
     ownerId,
     startDate,
     endDate,

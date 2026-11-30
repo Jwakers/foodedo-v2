@@ -4,18 +4,12 @@ import { recipeAllergyEvidence } from "@/lib/domain/allergies";
 import { useAuth } from "@clerk/react";
 import { usePaginatedQuery } from "convex-helpers/react";
 import type { FunctionReturnType } from "convex/server";
-import {
-  ArrowRight,
-  Download,
-  Heart,
-  ListFilter,
-  Search,
-  X,
-} from "lucide-react";
+import { ArrowRight, Download, Heart, ListFilter } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { RecipesIntroduction } from "@/features/onboarding/contextual-introductions";
+import { SearchInput } from "@/components/ui/search-input";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Drawer, DrawerContent } from "@/components/ui/drawer";
 import {
@@ -265,34 +259,13 @@ export function RecipesListing({
         </p>
       </header>
 
-      <div className="flex h-12 w-full items-center gap-2.5 rounded-compact bg-mist px-3.5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-cadmium">
-        <Search
-          aria-hidden="true"
-          className="size-5 shrink-0 text-graphite"
-          strokeWidth={1.8}
-        />
-        <input
-          type="text"
-          inputMode="search"
-          enterKeyHint="search"
-          value={searchQuery}
-          onChange={(event) => setSearchQuery(event.target.value)}
-          placeholder="Search recipes"
-          aria-label="Search recipes"
-          className="min-w-0 flex-1 bg-transparent text-16 text-ink outline-none placeholder:text-graphite"
-        />
-        {searchQuery ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Clear recipe search"
-            className="-mr-2 h-8 w-8 rounded-full p-0"
-            onClick={() => setSearchQuery("")}
-          >
-            <X aria-hidden="true" className="size-4" />
-          </Button>
-        ) : null}
-      </div>
+      <SearchInput
+        value={searchQuery}
+        onValueChange={setSearchQuery}
+        placeholder="Search recipes"
+        aria-label="Search recipes"
+        clearLabel="Clear recipe search"
+      />
 
       {showScopes ? (
         <div

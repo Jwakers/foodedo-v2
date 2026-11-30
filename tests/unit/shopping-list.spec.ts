@@ -5,6 +5,7 @@ import {
   prepareManualShoppingItemName,
   ShoppingListValidationError,
   shoppingItemIdentityKey,
+  shoppingRequirementsKey,
 } from "../../src/lib/domain/shopping-list";
 
 for (const names of [
@@ -510,4 +511,23 @@ test("sized can display plurals preserve aggregation across one and two cans", (
     "1 x 400 g can",
     "2 x 400 g cans",
   ]);
+});
+
+test("requirement changes retain repeated unquantified amounts and ignore source order", () => {
+  const sources = (...amounts: string[]) =>
+    amounts.map((amount, index) => ({
+      recipeId: `recipe-${index}`,
+      recipeTitle: "Recipe",
+      date: null,
+      amount,
+    }));
+  expect(
+    shoppingRequirementsKey("spinach", sources("a handful", "a handful")),
+  ).not.toBe(shoppingRequirementsKey("spinach", sources("a handful")));
+  expect(shoppingRequirementsKey("spinach", sources("100 g", "1 tin"))).toBe(
+    shoppingRequirementsKey("spinach", sources("1 tin", "100 g")),
+  );
+  expect(shoppingRequirementsKey("spinach", sources("100 g", "150 g"))).toBe(
+    shoppingRequirementsKey("spinach", sources("250 g")),
+  );
 });

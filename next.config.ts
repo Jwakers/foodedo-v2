@@ -28,6 +28,9 @@ const convexStoragePattern = new URL(
 );
 
 const nextConfig: NextConfig = {
+  experimental: {
+    agentUpgrade: "security",
+  },
   // Only the web build discovers editorial entrypoints and its live sitemap.
   pageExtensions: [
     ...(isCapacitorBuild ? ["native.tsx", "native.ts"] : ["web.tsx", "web.ts"]),

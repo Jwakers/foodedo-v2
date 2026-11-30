@@ -1,4 +1,9 @@
 import {
+  prepareIngredientsToUse,
+  planIngredientKey,
+  type PlanIngredient,
+} from "./ingredient-helpers";
+import {
   catalogueMealReferenceKey,
   RECIPE_LIMITS,
   type CatalogueMealReference,
@@ -30,6 +35,8 @@ export type GuestSelectionMeal = CatalogueMealReference &
   MealPreferenceSignals & {
     proteinCategory?: ProteinCategory;
     isSaved?: boolean;
+    reuseIngredientKeys?: readonly string[];
+    ingredientKeys?: readonly string[];
   };
 
 export type GuestPlanClaim = {
@@ -41,6 +48,7 @@ export type GuestPlanClaim = {
 
 /** Current in-memory shape; persisted schema versions are an implementation detail. */
 export type GuestDraft = {
+  ingredientsToUse?: PlanIngredient[];
   reviewSource?: {
     spaceKey: string;
     planId: string | null;
@@ -66,6 +74,7 @@ export type GuestMealChoiceV1 = GuestMealChoice;
 export type GuestPlanClaimV1 = GuestPlanClaim;
 
 export function createGuestDraft({
+  ingredientsToUse,
   planStartDate,
   catalogueMeals,
   now,
@@ -75,6 +84,7 @@ export function createGuestDraft({
   recentPlanMealIds = [],
   firstCatalogueMealId,
 }: {
+  ingredientsToUse?: PlanIngredient[];
   planStartDate: string;
   catalogueMeals: readonly GuestSelectionMeal[];
   now: number;
@@ -84,6 +94,7 @@ export function createGuestDraft({
   recentPlanMealIds?: readonly (readonly string[])[];
   firstCatalogueMealId?: string;
 }): GuestDraft {
+  const selectedIngredients = prepareIngredientsToUse(ingredientsToUse ?? []);
   requirePlanDate(planStartDate);
   const catalogueVersions = requireCatalogueMeals(catalogueMeals);
   const catalogueMealIds = [...catalogueVersions.keys()];
@@ -106,6 +117,7 @@ export function createGuestDraft({
       ? []
       : selectGuestMeals({
           catalogueMeals,
+          ingredientsToUse: selectedIngredients,
           numberOfMeals: generatedMealCount,
           retainedMealIds:
             firstCatalogueMealId === undefined ? [] : [firstCatalogueMealId],
@@ -121,6 +133,9 @@ export function createGuestDraft({
   let mealCursor = 0;
   return {
     schemaVersion: GUEST_DRAFT_SCHEMA_VERSION,
+    ...(selectedIngredients.length
+      ? { ingredientsToUse: selectedIngredients }
+      : {}),
     planStartDate,
     planDays,
     servings,
@@ -204,6 +219,7 @@ export function extendGuestPlanByOneDay(
         ),
       );
       return selectGuestMeals({
+        ingredientsToUse: draft.ingredientsToUse,
         catalogueMeals,
         numberOfMeals: 1,
         excludedMealIds: [...plannedMealIds],
@@ -211,12 +227,16 @@ export function extendGuestPlanByOneDay(
           choice.catalogueMealId === null ? [] : [choice.catalogueMealId],
         ),
         variationKey: `extend:${draft.updatedAt}:${draft.planDays}`,
+        retainedMealChoices: draft.mealChoices,
       })[0]!;
     })();
   const planDays = (draft.planDays + 1) as PlanDays;
 
   return {
     schemaVersion: draft.schemaVersion,
+    ...(draft.ingredientsToUse
+      ? { ingredientsToUse: draft.ingredientsToUse }
+      : {}),
     planStartDate: draft.planStartDate,
     planDays,
     servings: draft.servings,
@@ -247,6 +267,9 @@ export function rebaseGuestPlanStartDate(
 
   return {
     schemaVersion: draft.schemaVersion,
+    ...(draft.ingredientsToUse
+      ? { ingredientsToUse: draft.ingredientsToUse }
+      : {}),
     planStartDate,
     planDays: draft.planDays,
     servings: draft.servings,
@@ -365,7 +388,15 @@ export function readGuestDraft(
     };
   }
 
+  let ingredientsToUse: PlanIngredient[];
+  try {
+    ingredientsToUse = prepareIngredientsToUse(input.ingredientsToUse ?? []);
+  } catch {
+    return null;
+  }
+
   return {
+    ...(ingredientsToUse.length ? { ingredientsToUse } : {}),
     schemaVersion: GUEST_DRAFT_SCHEMA_VERSION,
     ...(reviewSource ? { reviewSource } : {}),
     planStartDate: input.planStartDate,
@@ -405,6 +436,7 @@ export function swapGuestPlanMeal(
   }
 
   const nextMealId = selectGuestMeals({
+    ingredientsToUse: draft.ingredientsToUse,
     catalogueMeals,
     numberOfMeals: 1,
     excludedMealIds: draft.mealChoices.flatMap((choice) =>
@@ -416,6 +448,7 @@ export function swapGuestPlanMeal(
         : [choice.catalogueMealId],
     ),
     variationKey: `swap:${draft.updatedAt}:${date}:${currentMealId}`,
+    retainedMealChoices: draft.mealChoices,
   })[0]!;
   const mealChoices = draft.mealChoices.map((choice, index) =>
     index === choiceIndex
@@ -454,6 +487,7 @@ export function chooseGuestPlanMeal(
   requireTimestamp(now, "Update time");
 
   const catalogueMealId = selectGuestMeals({
+    ingredientsToUse: draft.ingredientsToUse,
     catalogueMeals,
     numberOfMeals: 1,
     excludedMealIds: draft.mealChoices.flatMap((choice) =>
@@ -465,6 +499,7 @@ export function chooseGuestPlanMeal(
         : [choice.catalogueMealId],
     ),
     variationKey: `choose:${draft.updatedAt}:${date}`,
+    retainedMealChoices: draft.mealChoices,
   })[0]!;
   const mealChoices = draft.mealChoices.map((choice, index) =>
     index === choiceIndex
@@ -565,6 +600,7 @@ export function shuffleGuestPlan(
   }
 
   const selectedMealIds = selectGuestMeals({
+    ingredientsToUse: draft.ingredientsToUse,
     catalogueMeals,
     numberOfMeals: filledMealIds.length,
     variationKey: `shuffle:${draft.updatedAt}:${filledMealIds.join(",")}`,
@@ -773,6 +809,9 @@ function editableDraft(
 ): GuestDraft {
   return {
     schemaVersion: draft.schemaVersion,
+    ...(draft.ingredientsToUse
+      ? { ingredientsToUse: draft.ingredientsToUse }
+      : {}),
     planStartDate: draft.planStartDate,
     planDays: draft.planDays,
     servings: draft.servings,
@@ -874,17 +913,21 @@ function requireCatalogueMealReferences(
 }
 
 function selectGuestMeals({
+  ingredientsToUse = [],
   catalogueMeals,
   numberOfMeals,
   excludedMealIds = [],
   retainedMealIds = [],
+  retainedMealChoices = [],
   variationKey,
   recentPlanMealIds = [],
 }: {
+  ingredientsToUse?: readonly PlanIngredient[];
   catalogueMeals: readonly GuestSelectionMeal[];
   numberOfMeals: number;
   excludedMealIds?: readonly string[];
   retainedMealIds?: readonly string[];
+  retainedMealChoices?: readonly GuestMealChoice[];
   variationKey: string;
   recentPlanMealIds?: readonly (readonly string[])[];
 }): string[] {
@@ -892,20 +935,41 @@ function selectGuestMeals({
     key: meal.catalogueMealId,
     proteinCategory: meal.proteinCategory ?? "meat-free",
     isSaved: meal.isSaved ?? false,
+    reuseIngredientKeys: meal.reuseIngredientKeys,
+    ingredientKeys: meal.ingredientKeys,
     savedByMemberKeys: meal.savedByMemberKeys,
     dismissalCount: meal.dismissalCount,
   }));
   const candidatesByKey = new Map(
     candidates.map((candidate) => [candidate.key, candidate]),
   );
+  const versionsByKey = new Map(
+    catalogueMeals.map((meal) => [meal.catalogueMealId, meal.catalogueVersion]),
+  );
   const proteinCategoriesByKey = new Map(
     candidates.map((candidate) => [candidate.key, candidate.proteinCategory]),
   );
   return selectMealPlanCandidates(candidates, {
     numberOfMeals,
+    ingredientsToUse: ingredientsToUse.map(planIngredientKey),
     retainedCandidates: retainedMealIds.flatMap((id) => {
       const candidate = candidatesByKey.get(id);
-      return candidate ? [candidate] : [];
+      if (!candidate) return [];
+      // A current revision cannot prove ingredient facts about a pinned older one.
+      const revisionChanged = retainedMealChoices.some(
+        (choice) =>
+          choice.catalogueMealId === id &&
+          choice.catalogueVersion !== versionsByKey.get(id),
+      );
+      return [
+        {
+          ...candidate,
+          ingredientKeys: revisionChanged ? [] : candidate.ingredientKeys,
+          reuseIngredientKeys: revisionChanged
+            ? []
+            : candidate.reuseIngredientKeys,
+        },
+      ];
     }),
     excludedCandidateKeys: excludedMealIds,
     recentPlans: recentPlanMealIds.map((candidateKeys) => ({

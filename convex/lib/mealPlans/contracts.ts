@@ -1,6 +1,15 @@
 import { v } from "convex/values";
+import {
+  proteinCategoryValidator,
+  recipeIngredientValidator,
+  planIngredientValidator,
+} from "../recipeValidators";
 
 export const mealSlotViewValidator = v.object({
+  planningKey: v.optional(v.string()),
+  ingredientNames: v.optional(v.array(planIngredientValidator)),
+  reuseIngredients: v.optional(v.array(recipeIngredientValidator)),
+  proteinCategory: v.optional(proteinCategoryValidator),
   servings: v.optional(v.number()),
   minimumServings: v.optional(v.number()),
   servingScaling: v.optional(
@@ -28,6 +37,7 @@ export const mealSlotViewValidator = v.object({
 });
 
 export const mealPlanViewValidator = v.object({
+  ingredientsToUse: v.optional(v.array(planIngredientValidator)),
   _id: v.id("mealPlans"),
   startDate: v.string(),
   endDate: v.string(),
@@ -64,14 +74,25 @@ export const claimResultValidator = v.union(
   v.object({ status: v.literal("catalogue_unsupported") }),
 );
 
+const mealChangeUndoValidator = v.object({
+  previousRecipeId: v.id("recipes"),
+  updatedAt: v.number(),
+});
+
 export const swapResultValidator = v.union(
-  v.object({ status: v.literal("swapped") }),
+  v.object({
+    status: v.literal("swapped"),
+    undo: v.optional(mealChangeUndoValidator),
+  }),
   v.object({ status: v.literal("not_found") }),
   v.object({ status: v.literal("plan_unavailable") }),
 );
 
 export const planMealResultValidator = v.union(
-  v.object({ status: v.literal("planned") }),
+  v.object({
+    status: v.literal("planned"),
+    undo: v.optional(mealChangeUndoValidator),
+  }),
   v.object({ status: v.literal("plan_changed") }),
   v.object({ status: v.literal("no_active_plan") }),
   v.object({ status: v.literal("plan_unavailable") }),

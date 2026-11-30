@@ -1,6 +1,9 @@
 import type { CostBand, ProteinCategory } from "./recipes";
 
 export type RecipeFilters = {
+  /** Used only by the meal-planning picker, never by normal recipe browsing. */
+  usesWhatYouHave?: boolean;
+  sharesWithPlan?: boolean;
   under30Minutes: boolean;
   budgetFriendly: boolean;
   proteinCategories: ReadonlyArray<ProteinCategory>;

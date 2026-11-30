@@ -87,6 +87,16 @@ test("native-style recipe listing retains one Load more control and appends batc
   ).toHaveCount(0);
   await listing.getByRole("button", { name: "Load more", exact: true }).click();
   await expect(listing.getByRole("listitem")).toHaveCount(40);
+  const search = page.getByRole("textbox", {
+    name: "Search recipes",
+    exact: true,
+  });
+  await search.fill("Dinner");
+  await page
+    .getByRole("button", { name: "Clear recipe search", exact: true })
+    .click();
+  await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
 });
 const destinations = (page: import("@playwright/test").Page) =>
   region(page)

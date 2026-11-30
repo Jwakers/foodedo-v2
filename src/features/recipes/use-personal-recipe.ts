@@ -7,6 +7,7 @@ import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { useFoodedoAuth } from "@/features/auth/use-foodedo-auth";
 import { recipeAllergyEvidence } from "@/lib/domain/allergies";
+import { reusableIngredientLines } from "@/lib/domain/ingredient-reuse";
 import type {
   CatalogueMeal,
   RecipeReviewIssue,
@@ -14,6 +15,7 @@ import type {
 } from "@/lib/domain/recipes";
 
 export type PersonalRecipeMeal = CatalogueMeal & {
+  reuseIngredients?: CatalogueMeal["ingredients"];
   reviewIssues: RecipeReviewIssue[];
   source: RecipeSource;
   contentEditedAt?: number;
@@ -42,6 +44,11 @@ export function toPersonalRecipeMeal(
   return {
     ...recipeAllergyEvidence(recipe),
     id: recipe._id,
+    planningKey:
+      recipe.planningKey ??
+      (recipe.source.type === "catalogue"
+        ? `catalogue:${recipe.source.catalogueMealId}`
+        : `recipe:${recipe._id}`),
     householdSnapshot: recipe.householdSnapshot,
     version: 1,
     slug: `personal-${recipe._id}`,
@@ -51,6 +58,7 @@ export function toPersonalRecipeMeal(
       ? {}
       : { description: recipe.description }),
     ingredients: recipe.ingredients,
+    reuseIngredients: reusableIngredientLines(recipe.ingredients),
     steps: recipe.steps,
     ...(recipe.servings === undefined ? {} : { servings: recipe.servings }),
     ...(recipe.minimumServings === undefined
