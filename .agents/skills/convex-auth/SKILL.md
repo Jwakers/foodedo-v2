@@ -80,7 +80,10 @@ Add sign-in to a new or existing Convex app with Convex Auth (`@convex-dev/auth`
 
    export const createUser = internalMutation({
      args: {
-       method: v.object({ name: v.literal("usernamePasskey"), profile: v.object({}) }),
+       method: v.object({
+         name: v.literal("usernamePasskey"),
+         profile: v.object({}),
+       }),
      },
      returns: v.id("users"),
      handler: async (ctx) => {
@@ -105,7 +108,7 @@ Add sign-in to a new or existing Convex app with Convex Auth (`@convex-dev/auth`
    - add its entry to the `createUser` union (step 7)
    - set any secrets it needs on the deployment, with the Convex MCP `envSet` tool or `npx convex env set NAME=VALUE`
    - build its UI with that method's React hooks
-   If the user asks for a method the docs don't list, say so rather than improvising one.
+     If the user asks for a method the docs don't list, say so rather than improvising one.
 9. **Wire the client.** Pick the path that matches the app.
    - React SPA (Vite and similar): wrap the app in `ConvexAuthProvider` from `@convex-dev/auth/react`.
      ```tsx
@@ -125,7 +128,9 @@ Add sign-in to a new or existing Convex app with Convex Auth (`@convex-dev/auth`
     ```tsx
     import { useSignInWithUsernamePasskey } from "@convex-dev/auth/methods/username-passkey/react";
 
-    const { signIn, pending, autofill } = useSignInWithUsernamePasskey(api.auth);
+    const { signIn, pending, autofill } = useSignInWithUsernamePasskey(
+      api.auth,
+    );
     const result = await signIn({ username });
     if (result.status !== "complete") setError(result.userError.error);
     ```

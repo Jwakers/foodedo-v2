@@ -137,7 +137,7 @@ export function normaliseIngredientName(name: string) {
 export function shoppingIngredientDisplayName(name: string, quantity?: number) {
   const ingredient = namesByAlias.get(cleanIngredientName(name));
   if (!ingredient) return name;
-  return quantity === 1
+  return quantity !== undefined && quantity <= 1
     ? ingredient.singular
     : (ingredient.plural ?? ingredient.singular);
 }

@@ -172,7 +172,7 @@ function cleanImportedText(value: string) {
 }
 
 /** Presentation only: never used to rewrite stored quantities or source text. */
-function formatDisplayAmount(amount: string) {
+export function formatDisplayAmount(amount: string) {
   // A package size is not another count: “1 400 g can” → “1 x 400 g can”.
   amount = amount.replace(
     /^(\d+)\s+(\d+(?:\.\d+)?\s*(?:kg|g|ml|l)\s+(?:cans?|tins?|packets?|packs?))$/i,

@@ -471,6 +471,44 @@ test("mapped plurals use singular display for one whole item and leave unknown n
   }
 });
 
+for (const [name, quantities, unit, expected] of [
+  ["ground turmeric", ["1/2"], "tsp", "½ tsp ground turmeric"],
+  ["ground cinnamon", ["1/4"], "tsp", "¼ tsp ground cinnamon"],
+  ["cucumbers", ["1/2"], "", "½ cucumber"],
+  ["cucumber", ["1"], "whole", "1 cucumber"],
+  ["cucumber", ["1/2", "1"], "piece", "1½ cucumbers"],
+  ["cucumbers", ["1/2"], "slice", "½ slice cucumber"],
+  ["cucumbers", ["1"], "slice", "1 slice cucumber"],
+  ["cucumbers", ["2"], "slice", "2 slices cucumbers"],
+  ["chillies", ["1/2"], "tsp", "½ tsp chilli"],
+  ["chilli", ["1"], "tsp", "1 tsp chilli"],
+  ["chillies", ["2"], "tsp", "2 tsp chillies"],
+  ["cumin", ["1/2", "1/4"], "tsp", "¾ tsp cumin"],
+  ["garlic", ["1/2"], "clove", "½ garlic clove"],
+  ["cumin", ["0.5"], "g", "0.5 g cumin"],
+  ["milk", ["0.25"], "l", "0.25 l milk"],
+  ["tomatoes", ["1/2"], "kg", "0.5 kg tomatoes"],
+  ["tomatoes", ["1"], "tin", "1 tin tomatoes"],
+  ["chickpeas", ["1"], "400 g can", "1 x 400 g can chickpeas"],
+] as const) {
+  test(`shopping headings format ${expected}`, () => {
+    const [item] = deriveShoppingListItems([
+      {
+        recipeId: "fractions",
+        title: "Dinner",
+        ingredients: quantities.map((quantity, index) => ({
+          id: String(index),
+          name,
+          quantity,
+          unit,
+          shoppingCategory: "other" as const,
+        })),
+      },
+    ]);
+    expect(item.displayName).toBe(expected);
+  });
+}
+
 test("Unicode display fractions preserve shopping quantity aggregation", () => {
   const [item] = deriveShoppingListItems([
     {

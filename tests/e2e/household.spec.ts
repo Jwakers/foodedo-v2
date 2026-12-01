@@ -74,6 +74,123 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
+test("plan history opens a read-only plan and returns without changing Shopping", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(
+    "https://household.fixture/week?screen=week-page&history=available",
+  );
+  const trigger = page.getByRole("button", { name: /^Choose plan,/ });
+  await trigger.click();
+  const picker = page.getByRole("dialog", { name: "Your plans" });
+  await expect(
+    picker.getByRole("button", { name: /25 Oct–27 Oct/ }),
+  ).toBeInViewport();
+  await page.screenshot({
+    path: test.info().outputPath("plan-history-picker.png"),
+  });
+  await expect(
+    picker.getByRole("button", { name: /Current plan/ }),
+  ).toHaveAttribute("aria-current", "true");
+  await picker.getByRole("button", { name: /25 Oct–27 Oct/ }).click();
+  await expect(picker).toBeHidden();
+  await expect(
+    page.getByRole("heading", { name: "Previous plan", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Edit this week", exact: true }),
+  ).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await expect(
+    picker.getByRole("button", { name: /25 Oct–27 Oct/ }),
+  ).toHaveAttribute("aria-current", "true");
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await page.getByRole("button", { name: "Back to current plan" }).click();
+  await expect(page.locator("#active-week-heading")).toHaveText("Our week");
+  await page.getByRole("button", { name: "Shop tab", exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: "Parsley" })).toBeVisible();
+});
+
+test("history retains the current plan on failure, retries, and ignores dismissed loads", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    sessionStorage.setItem("fixture:history-failure", "true"),
+  );
+  await page.goto(
+    "https://household.fixture/week?screen=week-page&history=available",
+  );
+  const trigger = page.getByRole("button", { name: /^Choose plan,/ });
+  await trigger.click();
+  const picker = page.getByRole("dialog", { name: "Your plans" });
+  const previous = picker.getByRole("button", { name: /25 Oct–27 Oct/ });
+  await previous.click();
+  await expect(picker.getByRole("alert")).toBeVisible();
+  await expect(
+    page.getByRole("heading", {
+      name: "Our week",
+      exact: true,
+      includeHidden: true,
+    }),
+  ).toBeVisible();
+  await page.evaluate(() => {
+    sessionStorage.removeItem("fixture:history-failure");
+    sessionStorage.setItem("fixture:history-pending", "true");
+  });
+  await previous.click();
+  await expect(previous).toHaveAttribute("aria-busy", "true");
+  await picker.getByRole("button", { name: "Close plans" }).click();
+  await page.evaluate(() => dispatchEvent(new Event("fixture:history-ready")));
+  await expect(picker).toBeHidden();
+  await expect(
+    page.getByRole("heading", {
+      name: "Our week",
+      exact: true,
+      includeHidden: true,
+    }),
+  ).toBeVisible();
+  await page.evaluate(() =>
+    sessionStorage.removeItem("fixture:history-pending"),
+  );
+  await trigger.click();
+  await previous.click();
+  await expect(
+    page.getByRole("heading", { name: "Previous plan", exact: true }),
+  ).toBeVisible();
+});
+
+test("the first plan still exposes history and keeps Private and Household separate", async ({
+  page,
+}) => {
+  await page.goto("https://household.fixture/week?screen=week-page");
+  await page.getByRole("button", { name: /^Choose plan,/ }).click();
+  const picker = page.getByRole("dialog", { name: "Your plans" });
+  await expect(
+    picker.getByText("Your previous plans will appear here."),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.goto(
+    "https://household.fixture/week?screen=week-page&history=available",
+  );
+  await page.getByRole("button", { name: /^Choose plan,/ }).click();
+  await picker.getByRole("button", { name: /25 Oct–27 Oct/ }).click();
+  await page
+    .getByRole("button", { name: "Plan and shop for Household" })
+    .click();
+  await page
+    .getByRole("button", { name: "Private Your own meals and shopping" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "My week", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Back to current plan" }),
+  ).toHaveCount(0);
+});
+
 test("joining survives the membership remount, opens Our week and lets the logo open Home", async ({
   page,
 }) => {
@@ -111,7 +228,7 @@ test("starting next week uses household favourites before usual settings have be
     sessionStorage.setItem("fixture:selection-signals", "enabled"),
   );
   await page.goto("https://household.fixture/week?screen=week-page");
-  await page.getByRole("button", { name: /Start next plan/ }).click();
+  await page.getByRole("button", { name: /Start next week/ }).click();
   await expect(
     page.getByRole("heading", { name: "Plan your next week", exact: true }),
   ).toBeVisible();
@@ -785,9 +902,7 @@ for (const now of ["2030-10-20", "2030-11-01", "2030-11-02", "2030-12-01"]) {
     await expect(
       page.getByRole("button", { name: "Actions for Family tomato pasta" }),
     ).toBeVisible();
-    await expect(
-      page.getByText("1 planned dinner", { exact: false }),
-    ).toBeVisible();
+    await expect(page.getByText("1 dinner", { exact: true })).toBeVisible();
     await expect(
       page.locator("main li").getByText(/FRI|SAT|SUN/, { exact: true }),
     ).toHaveCount(0);
@@ -891,7 +1006,7 @@ test("elapsed plan and its date-free recipe picker fit on mobile", async ({
   await page.clock.setFixedTime(new Date("2030-12-01T12:00:00Z"));
   await page.goto("https://household.fixture/?screen=week");
   await expect(
-    page.getByRole("button", { name: /Start next plan/ }),
+    page.getByRole("button", { name: /Start next week/ }),
   ).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath("flexible-plan-mobile.png"),
@@ -938,8 +1053,9 @@ test("archived plans retain meals and date ranges without offering edits", async
 }) => {
   await page.goto("https://household.fixture/?screen=week&archived=true");
   await expect(
-    page.getByText("1 Nov–3 Nov · archived", { exact: true }),
+    page.getByRole("button", { name: "Choose plan, 1 Nov–3 Nov, previous" }),
   ).toBeVisible();
+  await expect(page.getByText("View only", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "View Family tomato pasta recipe" }),
   ).toBeVisible();

@@ -178,6 +178,18 @@ export function useQuery(
   return queryResult(reference, args);
 }
 
+export function useQueries(
+  queries: Record<string, { query: FunctionReference<"query">; args: unknown }>,
+) {
+  useSyncExternalStore(subscribe, () => revision);
+  return Object.fromEntries(
+    Object.entries(queries).map(([key, value]) => [
+      key,
+      queryResult(value.query, value.args),
+    ]),
+  );
+}
+
 function queryResult(reference: FunctionReference<"query">, args?: unknown) {
   if (args === "skip") return undefined;
   const data = args as
@@ -235,6 +247,31 @@ function queryResult(reference: FunctionReference<"query">, args?: unknown) {
       return new URLSearchParams(location.search).get("plan") === "empty"
         ? null
         : plan(shared);
+    case "mealPlans:getRecentArchivedSummaries":
+      return new URLSearchParams(location.search).get("history") === "available"
+        ? [
+            {
+              _id: shared ? "shared-archive" : "private-archive",
+              startDate: "2030-10-25",
+              endDate: "2030-10-27",
+              status: "archived",
+            },
+          ]
+        : [];
+    case "mealPlans:getArchived": {
+      const current = plan(shared);
+      return {
+        ...current,
+        _id: shared ? "shared-archive" : "private-archive",
+        startDate: "2030-10-25",
+        endDate: "2030-10-27",
+        status: "archived",
+        mealSlots: current.mealSlots.map((slot) => ({
+          ...slot,
+          date: "2030-10-25",
+        })),
+      };
+    }
     case "mealPlans:getRegenerationProposal":
       sessionStorage.setItem("fixture:proposal-requested", "true");
       return {
@@ -366,6 +403,18 @@ export function useMutation(reference: FunctionReference<"mutation">) {
 
 const client = {
   async query(reference: FunctionReference<"query">, args: unknown) {
+    if (getFunctionName(reference) === "mealPlans:getArchived") {
+      if (sessionStorage.getItem("fixture:history-pending") === "true") {
+        await new Promise<void>((resolve) =>
+          window.addEventListener("fixture:history-ready", () => resolve(), {
+            once: true,
+          }),
+        );
+      }
+      if (sessionStorage.getItem("fixture:history-failure") === "true") {
+        throw new Error("Plan unavailable");
+      }
+    }
     return queryResult(reference, args);
   },
 };

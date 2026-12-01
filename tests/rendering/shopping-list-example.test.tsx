@@ -68,6 +68,25 @@ test("the source audit rejects missing, revised and changed ingredient data", ()
   ).toThrow(/ingredients changed/);
 });
 
+test("the example renders fractional shopping headings and source details consistently", () => {
+  const html = renderToStaticMarkup(<ShoppingListExample />);
+  for (const [name, heading, amount] of [
+    ["ground turmeric", "½ tsp ground turmeric", "½ tsp"],
+    ["ground cinnamon", "¼ tsp ground cinnamon", "¼ tsp"],
+    ["cucumber", "½ cucumber", "½"],
+  ]) {
+    const item = exampleItems.find((item) => item.name === name)!;
+    expect(item.displayName).toBe(heading);
+    expect(item.sources.map((source) => source.amount)).toEqual([amount]);
+    expect(html).toContain(`<p class="text-16 font-semibold">${heading}</p>`);
+    for (const line of item.detailLines) {
+      expect(line.startsWith(amount)).toBe(true);
+      expect(html).toContain(`<li>${line}</li>`);
+    }
+  }
+  expect(html).not.toMatch(/0\.(?:5|25) (?:tsp|cucumbers)/);
+});
+
 test("the example provides recipe links and all source details in its HTML", () => {
   const html = renderToStaticMarkup(<ShoppingListExample />);
   for (const recipe of exampleRecipes)

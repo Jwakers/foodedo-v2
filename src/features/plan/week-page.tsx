@@ -2,7 +2,8 @@
 
 import { useHouseholdSpace } from "@/features/household/household-context";
 
-import { useQuery } from "convex/react";
+import { useConvex, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { useRouter } from "next/navigation";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { useState } from "react";
@@ -26,6 +27,7 @@ import { useFoodedoAuth } from "@/features/auth/use-foodedo-auth";
 export function WeekPage() {
   const { spaceArgs, spaceKey, ready: spaceReady } = useHouseholdSpace();
   const router = useRouter();
+  const convex = useConvex();
   const { status, isAuthenticated } = useFoodedoAuth();
   const currentPlan = useQuery(
     api.mealPlans.getCurrent,
@@ -48,9 +50,12 @@ export function WeekPage() {
     isAuthenticated && spaceReady ? spaceArgs : "skip",
   );
   const catalogue = useCurrentCatalogue();
-  const [selectedPlanId, setSelectedPlanId] = useState<Id<"mealPlans"> | null>(
-    null,
-  );
+  const [selection, setSelection] = useState<{
+    spaceKey: string;
+    plan: NonNullable<FunctionReturnType<typeof api.mealPlans.getArchived>>;
+  } | null>(null);
+  const selectedPlanId =
+    selection?.spaceKey === spaceKey ? selection.plan._id : null;
   const selectedArchivedPlan = useQuery(
     api.mealPlans.getArchived,
     isAuthenticated && selectedPlanId !== null
@@ -95,10 +100,6 @@ export function WeekPage() {
   if (currentPlan) {
     const activePlan = currentPlan;
 
-    if (selectedPlanId !== null && selectedArchivedPlan === undefined) {
-      return <PlanReviewLoading />;
-    }
-
     if (selectedPlanId !== null && selectedArchivedPlan === null) {
       return (
         <main className="mx-auto flex min-h-[45vh] w-full max-w-175 flex-col items-start justify-center px-page-inline py-10">
@@ -111,7 +112,7 @@ export function WeekPage() {
           <Button
             className="mt-5"
             onClick={() => {
-              setSelectedPlanId(null);
+              setSelection(null);
             }}
           >
             Return to this week
@@ -121,7 +122,12 @@ export function WeekPage() {
     }
 
     const plans: ActiveWeekPlanSummary[] = [
-      activePlan,
+      {
+        ...activePlan,
+        mealCount: activePlan.mealSlots.filter(
+          (slot) => slot.status !== "skipped",
+        ).length,
+      },
       ...(archivedPlanSummaries ?? []),
     ];
 
@@ -138,25 +144,38 @@ export function WeekPage() {
       router.push("/week/setup?mode=next");
     }
 
+    const viewedPlan =
+      selectedPlanId !== null
+        ? (selectedArchivedPlan ?? selection!.plan)
+        : activePlan;
+
     return (
       <ActiveWeek
         plan={{
-          ...(selectedArchivedPlan ?? activePlan),
-          mealSlots: (selectedArchivedPlan ?? activePlan).mealSlots.map(
-            (slot) => ({ ...slot, slotId: slot._id }),
-          ),
+          ...viewedPlan,
+          mealSlots: viewedPlan.mealSlots.map((slot) => ({
+            ...slot,
+            slotId: slot._id,
+          })),
         }}
         plans={plans}
+        historyLoading={archivedPlanSummaries === undefined}
         isReplanning={false}
         isStartingNextPlan={false}
         onReplan={handleReplan}
         onStartNextPlan={handleStartNextPlan}
-        onSelectPlan={(mealPlanId) => {
-          setSelectedPlanId(
-            mealPlanId === activePlan._id
-              ? null
-              : (mealPlanId as Id<"mealPlans">),
-          );
+        onSelectPlan={async (mealPlanId, signal) => {
+          if (mealPlanId === activePlan._id) {
+            setSelection(null);
+            return;
+          }
+          const archived = await convex.query(api.mealPlans.getArchived, {
+            ...spaceArgs,
+            mealPlanId: mealPlanId as Id<"mealPlans">,
+          });
+          if (signal?.aborted) return;
+          if (!archived) throw new Error("Previous plan unavailable");
+          setSelection({ spaceKey, plan: archived });
         }}
       />
     );

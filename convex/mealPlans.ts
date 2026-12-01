@@ -81,7 +81,7 @@ import {
   maximumPlanSlots,
 } from "./lib/activePlan";
 const maximumActivePlanRecovery = 10;
-const maximumRecentArchivedPlans = 11;
+const maximumRecentArchivedPlans = 8;
 
 export const getCurrent = query({
   args: { ...spaceArgs },

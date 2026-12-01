@@ -1,6 +1,9 @@
 import { formatCountUnit, parseDisplayQuantity } from "./ingredient-amounts";
 import type { RecipeIngredientLine, ShoppingCategory } from "./recipes";
-import { normaliseImportedDisplayAmount } from "./recipe-normalization";
+import {
+  formatDisplayAmount,
+  normaliseImportedDisplayAmount,
+} from "./recipe-normalization";
 import {
   normaliseIngredientName,
   shoppingIngredientDisplayName,
@@ -174,13 +177,19 @@ export function formatShoppingItemDisplayName<TRecipeId extends string>(
     : String(Number(quantity.toFixed(2)));
 
   if (unit === "whole" || unit === "piece" || unit === "") {
-    return `${quantityLabel} ${shoppingIngredientDisplayName(name, quantity)}`;
+    return `${formatDisplayAmount(quantityLabel)} ${shoppingIngredientDisplayName(name, quantity)}`;
   }
   // Garlic uses the conventional English order “garlic cloves”.
   if (normaliseIngredientName(name) === "garlic" && unit === "clove") {
-    return `${quantityLabel} ${shoppingIngredientDisplayName(name)} ${formatCountUnit(unit, quantity)}`;
+    return `${formatDisplayAmount(quantityLabel)} ${shoppingIngredientDisplayName(name)} ${formatCountUnit(unit, quantity)}`;
   }
-  return `${quantityLabel} ${formatCountUnit(unit, quantity)} ${shoppingIngredientDisplayName(name)}`;
+  const amountLabel = formatDisplayAmount(
+    `${quantityLabel} ${formatCountUnit(unit, quantity)}`,
+  );
+  return `${amountLabel} ${shoppingIngredientDisplayName(
+    name,
+    countableIngredientQuantity(unit, quantity),
+  )}`;
 }
 
 /** Compare requirements without dropping repeated amounts that cannot be totalled. */
@@ -234,6 +243,19 @@ function parseAmount(amount: string) {
     quantity: parseDisplayQuantity(match[1])!,
     unit: normaliseUnit(match[2]?.trim().toLowerCase() ?? ""),
   };
+}
+
+/**
+ * Spoons and piece-counts name one item at a time: “½ tsp chilli”,
+ * “½ slice cucumber”. Packages and weights are not a count of the
+ * ingredient, so “1 tin tomatoes” and “0.5 kg tomatoes” stay plural.
+ */
+function countableIngredientQuantity(unit: string, quantity: number) {
+  return /^(?:tsp|tbsp|teaspoons?|tablespoons?|slices?|pieces?|whole)?$/i.test(
+    unit,
+  )
+    ? quantity
+    : undefined;
 }
 
 function normaliseUnit(unit: string) {

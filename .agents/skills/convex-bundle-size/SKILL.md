@@ -1,6 +1,6 @@
 ---
 name: convex-bundle-size
-description: "Debug and shrink a Convex deployment's bundle with @convex-dev/bundle-analyzer: find duplicate packages, \"use node\" code leaking into the Convex runtime, dev dependencies and test files in deployed code, then fix and measure before/after. TRIGGER on 'Total module size exceeded the unzipped maximum' (ModulesTooLarge), out-of-memory during push, slow \"use node\" cold starts, or 'why is my Convex bundle/push so big'. SKIP slow-query and spend questions."
+description: 'Debug and shrink a Convex deployment''s bundle with @convex-dev/bundle-analyzer: find duplicate packages, "use node" code leaking into the Convex runtime, dev dependencies and test files in deployed code, then fix and measure before/after. TRIGGER on ''Total module size exceeded the unzipped maximum'' (ModulesTooLarge), out-of-memory during push, slow "use node" cold starts, or ''why is my Convex bundle/push so big''. SKIP slow-query and spend questions.'
 ---
 
 <!-- GENERATED from convex-agents content/capabilities/bundle-size.json — do not edit by hand. -->
@@ -19,7 +19,7 @@ Convex bundles each runtime's functions with esbuild. A deployment's code, inclu
    - `files <path-fragment>` (e.g. `zod@3.25.76/` or `convex/lib/`): which modules a file is bundled into and what imports it.
    - `modules [module]`: how much code loads to run one function module, which drives cold start and memory.
    - `components`: size per component per runtime, to pick which component to look at first.
-   These take `--json` and `--limit <n>`. `explore` is an interactive terminal treemap; don't run it as an agent.
+     These take `--json` and `--limit <n>`. `explore` is an interactive terminal treemap; don't run it as an agent.
 5. Fix by insight `kind`:
    - `duplicate-package`: align the versions in package.json, or dedupe with the project's package manager.
    - `alternate-package-implementations`: the ESM and CJS builds of one package are both bundled; standardize imports on one entry point.

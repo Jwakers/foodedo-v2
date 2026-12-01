@@ -200,7 +200,7 @@ test("incompatible and unknown quantities stay readable rather than becoming a f
   expect(shared.displayName).toBe("spinach");
   expect(shared.sources.map((source) => source.amounts)).toEqual([
     ["50 g spinach"],
-    ["0.5 handful spinach"],
+    ["½ handful spinach"],
   ]);
   const unknown = sharedPlanIngredients([
     row("2026-11-01", "a", [

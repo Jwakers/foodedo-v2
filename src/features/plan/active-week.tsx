@@ -8,7 +8,7 @@ import { useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { toast } from "sonner";
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useMemo } from "react";
 
 import { ContextSelector } from "@/features/household/context-selector";
@@ -21,8 +21,6 @@ import { PlanMealRow } from "@/features/plan/plan-meal-row";
 import type { RecipePreviewTarget } from "@/features/recipes/recipe-preview-stack";
 import { PlanIngredientReuse } from "@/features/plan/plan-ingredient-reuse";
 import {
-  formatGuestPlanSummary,
-  formatPlanDateRange,
   nextPlanTiming,
   resolveActivePlanWeekRows,
   type ActivePlanWeekSlot,
@@ -37,6 +35,7 @@ import {
 } from "@/lib/routing/recipes";
 import { catalogueMealReferenceKey } from "@/lib/domain/recipes";
 import { NextPlanPrompt } from "@/features/plan/next-plan-prompt";
+import { PlanHistoryPicker } from "@/features/plan/plan-history-picker";
 
 export type ActiveWeekPlan = {
   ingredientsToUse?: import("@/lib/domain/ingredient-helpers").PlanIngredient[];
@@ -57,7 +56,7 @@ export type ActiveWeekPlan = {
 export type ActiveWeekPlanSummary = Pick<
   ActiveWeekPlan,
   "_id" | "startDate" | "endDate" | "status"
->;
+> & { mealCount?: number };
 
 export function ActiveWeek({
   plan,
@@ -67,14 +66,19 @@ export function ActiveWeek({
   isReplanning,
   onStartNextPlan,
   isStartingNextPlan,
+  historyLoading = false,
 }: {
   plan: ActiveWeekPlan;
   plans: ReadonlyArray<ActiveWeekPlanSummary>;
-  onSelectPlan: (mealPlanId: string) => void;
+  onSelectPlan: (
+    mealPlanId: string,
+    signal?: AbortSignal,
+  ) => void | Promise<void>;
   onReplan: () => void | Promise<void>;
   isReplanning: boolean;
   onStartNextPlan: () => void | Promise<void>;
   isStartingNextPlan: boolean;
+  historyLoading?: boolean;
 }) {
   const { userId } = useAuth();
   useEffect(() => {
@@ -240,13 +244,7 @@ export function ActiveWeek({
     (slot) => slot.status !== "skipped",
   ).length;
   const nextTiming = isArchived ? null : nextPlanTiming(plan);
-  const summary = isArchived
-    ? `${formatPlanDateRange(plan)} · archived`
-    : formatGuestPlanSummary({
-        planStartDate: plan.startDate,
-        planEndDate: plan.endDate,
-        plannedMealCount: plannedCount,
-      });
+  const currentPlan = plans.find((option) => option.status === "active");
 
   return (
     <main
@@ -257,7 +255,7 @@ export function ActiveWeek({
         headingId="active-week-heading"
         title={
           isArchived
-            ? "Previous week"
+            ? "Previous plan"
             : isHousehold
               ? "Our week"
               : household
@@ -265,9 +263,24 @@ export function ActiveWeek({
                 : "This week"
         }
         summary={
-          <p className="text-14 font-medium leading-5 text-graphite">
-            {summary}
-          </p>
+          <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1">
+            <PlanHistoryPicker
+              plan={plan}
+              plans={plans.map((option) =>
+                option._id === plan._id
+                  ? { ...option, mealCount: plannedCount }
+                  : option,
+              )}
+              historyLoading={historyLoading}
+              onSelectPlan={onSelectPlan}
+              disabled={hasPendingAction}
+            />
+            <span className="text-13 font-medium leading-5 text-graphite">
+              {isArchived
+                ? "View only"
+                : `${plannedCount} ${plannedCount === 1 ? "dinner" : "dinners"}`}
+            </span>
+          </div>
         }
         context={household ? <ContextSelector /> : null}
         action={
@@ -293,32 +306,15 @@ export function ActiveWeek({
         </ButtonLink>
       ) : null}
 
-      {plans.length > 1 ? (
-        <div className="relative mt-5">
-          <label
-            htmlFor="saved-week-selector"
-            className="pointer-events-none absolute top-1.5 left-3 z-1 text-10 font-bold tracking-label text-graphite uppercase"
-          >
-            {isArchived ? "Previous week · view only" : "Active week"}
-          </label>
-          <select
-            id="saved-week-selector"
-            value={plan._id}
-            onChange={(event) => onSelectPlan(event.target.value)}
-            className="h-12 w-full appearance-none rounded-sm border border-border bg-paper px-3 pt-3.5 pr-10 text-16 font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cadmium"
-          >
-            {plans.map((option) => (
-              <option key={option._id} value={option._id}>
-                {option.status === "active" ? "Active week" : "Previous week"} ·{" "}
-                {formatPlanDateRange(option)}
-              </option>
-            ))}
-          </select>
-          <ChevronDown
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-graphite"
-          />
-        </div>
+      {isArchived && currentPlan ? (
+        <Button
+          variant="inline"
+          className="mt-2 min-h-11 self-start text-14 font-semibold text-leaf"
+          onClick={() => void onSelectPlan(currentPlan._id)}
+        >
+          <ArrowLeft aria-hidden="true" className="size-4.5" />
+          Back to current plan
+        </Button>
       ) : null}
 
       {nextTiming ? (
