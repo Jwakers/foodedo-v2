@@ -5,7 +5,6 @@ import {
   shoppingSourceGroups,
   shoppingSourceAmounts,
 } from "@/lib/domain/ingredient-reuse";
-import Link from "next/link";
 import { Check, ChevronRight } from "lucide-react";
 import type { Id } from "../../../convex/_generated/dataModel";
 import { useHouseholdSpace } from "@/features/household/household-context";
@@ -19,7 +18,7 @@ import {
   DrawerBody,
 } from "@/components/ui/drawer";
 import { formatPlanDateRange } from "@/lib/domain/plan-display";
-import { personalRecipeDetailPath } from "@/lib/routing/recipes";
+import { RecipePreviewStack } from "@/features/recipes/recipe-preview-stack";
 import { cn } from "@/lib/utils/cn";
 import type { ShoppingItem, ShoppingListSummary } from "./shopping-list-types";
 
@@ -107,79 +106,94 @@ export function IngredientSourcesDrawer({
   const { isHousehold } = useHouseholdSpace();
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="max-h-[min(85dvh,34rem)]">
+      <DrawerContent className="max-h-[min(92dvh,52rem)]">
         {item ? (
-          <>
-            <DrawerHeader className="flex-col items-stretch gap-1.5 pt-1 pb-5">
-              <p className="text-12 font-bold tracking-label text-leaf uppercase">
-                Used for
-              </p>
-              <DrawerTitle className="text-32 font-bold">
-                {item.displayName}
-              </DrawerTitle>
-              <DrawerDescription className="text-14">
-                {shoppingSourceMealCount(item.sources) === 1
-                  ? "Used by 1 meal in this week’s plan."
-                  : `Combined from ${shoppingSourceMealCount(item.sources)} meals in this week’s plan.`}
-              </DrawerDescription>
-            </DrawerHeader>
-            <DrawerBody className="pb-7">
-              {item.isFromIngredientsToUse ? (
-                <p className="pb-4 text-14 leading-5 text-graphite">
-                  You said you have this. The quantities are the full recipe
-                  amounts. Check what you have and buy a top-up if needed.
-                </p>
-              ) : null}
-              <ul className="-mx-page-inline border-t border-border">
-                {shoppingSourceGroups(item.sources).map((sources, index) => {
-                  const source = sources[0]!;
-                  const amounts = shoppingSourceAmounts(item.name, sources);
-                  return (
-                    <li
-                      key={`${source.recipeId}:${source.date ?? index}`}
-                      className="border-b border-border"
-                    >
-                      <Link
-                        href={personalRecipeDetailPath(
-                          source.recipeId,
-                          source.requestedServings,
-                          source.requestedServings,
-                        )}
-                        className="flex min-h-17 items-center gap-3 px-page-inline py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cadmium"
-                      >
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-16 font-semibold leading-6 text-ink">
-                            {source.recipeTitle}
-                          </span>
-                          <span className="mt-0.5 block text-13 text-graphite">
-                            {amounts.length
-                              ? amounts.join(" + ")
-                              : "See recipe for quantity"}
-                          </span>
-                        </span>
-                        <ChevronRight
-                          aria-hidden="true"
-                          className="size-4 shrink-0 text-graphite"
-                        />
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-              {isHousehold ? (
-                <p className="mt-4 text-14 text-graphite">
-                  Removes it for everyone. You can undo.
-                </p>
-              ) : null}
-              <Button
-                variant="secondary"
-                className="mt-5 w-full"
-                onClick={() => void onRemoveItem(item)}
-              >
-                Remove from list
-              </Button>
-            </DrawerBody>
-          </>
+          <RecipePreviewStack key={item._id}>
+            {(openRecipe) => (
+              <>
+                <DrawerHeader className="flex-col items-stretch gap-1.5 pt-1 pb-5">
+                  <p className="text-12 font-bold tracking-label text-leaf uppercase">
+                    Used for
+                  </p>
+                  <DrawerTitle className="text-32 font-bold">
+                    {item.displayName}
+                  </DrawerTitle>
+                  <DrawerDescription className="text-14">
+                    {shoppingSourceMealCount(item.sources) === 1
+                      ? "Used by 1 meal in this week’s plan."
+                      : `Combined from ${shoppingSourceMealCount(item.sources)} meals in this week’s plan.`}
+                  </DrawerDescription>
+                </DrawerHeader>
+                <DrawerBody className="pb-7">
+                  {item.isFromIngredientsToUse ? (
+                    <p className="pb-4 text-14 leading-5 text-graphite">
+                      You said you have this. The quantities are the full recipe
+                      amounts. Check what you have and buy a top-up if needed.
+                    </p>
+                  ) : null}
+                  <ul className="-mx-page-inline border-t border-border">
+                    {shoppingSourceGroups(item.sources).map(
+                      (sources, index) => {
+                        const source = sources[0]!;
+                        const amounts = shoppingSourceAmounts(
+                          item.name,
+                          sources,
+                        );
+                        return (
+                          <li
+                            key={`${source.recipeId}:${source.date ?? index}`}
+                            className="border-b border-border"
+                          >
+                            <button
+                              type="button"
+                              onClick={(event) =>
+                                openRecipe(
+                                  {
+                                    type: "personal",
+                                    recipeId: source.recipeId,
+                                    requestedServings: source.requestedServings,
+                                  },
+                                  event.currentTarget,
+                                )
+                              }
+                              className="flex min-h-17 w-full items-center gap-3 px-page-inline py-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cadmium"
+                            >
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-16 font-semibold leading-6 text-ink">
+                                  {source.recipeTitle}
+                                </span>
+                                <span className="mt-0.5 block text-13 text-graphite">
+                                  {amounts.length
+                                    ? amounts.join(" + ")
+                                    : "See recipe for quantity"}
+                                </span>
+                              </span>
+                              <ChevronRight
+                                aria-hidden="true"
+                                className="size-4 shrink-0 text-graphite"
+                              />
+                            </button>
+                          </li>
+                        );
+                      },
+                    )}
+                  </ul>
+                  {isHousehold ? (
+                    <p className="mt-4 text-14 text-graphite">
+                      Removes it for everyone. You can undo.
+                    </p>
+                  ) : null}
+                  <Button
+                    variant="secondary"
+                    className="mt-5 w-full"
+                    onClick={() => void onRemoveItem(item)}
+                  >
+                    Remove from list
+                  </Button>
+                </DrawerBody>
+              </>
+            )}
+          </RecipePreviewStack>
         ) : null}
       </DrawerContent>
     </Drawer>

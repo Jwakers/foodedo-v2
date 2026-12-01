@@ -17,6 +17,9 @@ invented. Catalogue summaries carry derived ingredient names; saved slots use
 owned recipe snapshots. Automatic selection favours ingredient coverage while
 retaining eligibility, allergy assistance and the existing selection rules.
 The active week’s **Edit this week** drawer reuses the picker in an internal pane.
+It uses the same `DrawerStack`, `DrawerStackView` and pushed-pane header as
+recipe filters/sorting, with shared sliding transitions and inactive panes inert.
+The standalone setup picker continues to open its own drawer.
 Ingredient edits stay local until **Apply changes**, use the reviewed plan revision,
 and update plan tags, planning filters and Shopping atomically. Existing meals
 stay in place; any added days use the updated choices. Ingredients never become
@@ -88,3 +91,21 @@ pagination, combined filters, private recipe access, claim, full shopping totals
 reconciliation and authorization. Browser checks exercise drawer cancellation,
 focus restoration, named tags, narrow-screen layout, visible-row dividers and
 shopping removal/Undo. Both web and Capacitor export builds are required.
+
+## Recipe inspection from breakdowns
+
+Shopping's ingredient-source rows and the shared-ingredient breakdown push a
+read-only recipe preview inside the existing drawer. `RecipePreviewStack` keeps
+the breakdown mounted, reuses the standard sliding stack, and restores focus
+without scrolling on Back. Closing and reopening starts at the breakdown.
+Loading and unavailable recipes retain Back and Close controls.
+
+`RecipePreviewPane` is shared with manual meal replacement, using the existing
+`RecipeDetailContent`; only meal replacement supplies a swap-action footer.
+Inspection never changes meals or shopping checks and has no cooking/edit actions.
+Recipe serving adjustments within the preview are local to that preview.
+
+Targets are typed recipe references, not parsed routes. Shopping and saved weeks
+use their owned recipe snapshot IDs through the existing access-checked query.
+Unsaved plans use the exact catalogue ID and version. Plan serving counts are
+preserved, including minimum batches and authored quantities for unsafe scaling.

@@ -35,6 +35,12 @@ test.beforeAll(async () => {
         ),
         "convex/react": path.join(root, "convex.ts"),
         "@/features/auth/use-foodedo-auth": path.join(root, "auth.ts"),
+        "next/navigation": path.resolve(
+          "tests/browser-fixtures/household/navigation.ts",
+        ),
+        "next/image": path.resolve(
+          "tests/browser-fixtures/catalogue-admin/next.tsx",
+        ),
         "next/link": path.resolve(
           "tests/browser-fixtures/catalogue-admin/link.tsx",
         ),
@@ -108,7 +114,7 @@ test("existing source drawer removes and restores an on-hand item without rewrit
   const drawer = page.getByRole("dialog");
   await expect(drawer.getByText(/full recipe amounts/)).toBeVisible();
   await expect(
-    drawer.getByRole("link", { name: /Chickpea curry/ }),
+    drawer.getByRole("button", { name: /Chickpea curry/ }),
   ).toBeVisible();
   await drawer
     .getByRole("button", { name: "Remove from list", exact: true })
@@ -118,4 +124,43 @@ test("existing source drawer removes and restores an on-hand item without rewrit
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(section.getByRole("checkbox")).toHaveCount(2);
   await expect(section).toContainText("250 g needed");
+});
+
+test("shopping source previews keep the household snapshot and plan servings without changing Shopping", async ({
+  page,
+}) => {
+  await page
+    .getByRole("button", { name: /View details for 250 g spinach/ })
+    .click();
+  const drawer = page.getByRole("dialog");
+  const source = drawer.getByRole("button", { name: /Chickpea curry/ });
+  await source.click();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await expect(
+    drawer.getByRole("heading", { name: "Chickpea curry", exact: true }),
+  ).toBeVisible();
+  await expect(
+    drawer.getByText("From your household week", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    drawer.getByText("Use the household recipe snapshot."),
+  ).toBeVisible();
+  await expect(drawer.getByText("250 g", { exact: true })).toBeVisible();
+  expect(
+    await page.evaluate(() => window.recipePreviewRequests),
+  ).toContainEqual({ path: "recipes:getMine", args: { recipeId: "recipe-1" } });
+  await expect(
+    drawer.getByRole("button", {
+      name: /Swap in|Start cooking|Plan this meal|Remove from list/,
+    }),
+  ).toHaveCount(0);
+  expect(page.url()).toBe("https://ingredient-shopping.fixture/");
+  await drawer.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(source).toBeFocused();
+  await expect(
+    drawer.getByRole("button", { name: "Remove from list", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).not.toBeVisible();
+  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
 });

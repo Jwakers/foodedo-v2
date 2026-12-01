@@ -4,17 +4,17 @@ import type { Redirect } from "next/dist/lib/load-custom-routes";
 export const blogRedirects: Redirect[] = [
   {
     source: "/blog/meal-planning-busy-families-simple-weekly-system",
-    destination: "/blog/meal-planning-for-busy-families",
+    destination: "/blog/tips-for-planning-family-friendly-weekly-meal-plan",
     permanent: true,
   },
   {
     source: "/blog/overcoming-meal-planning-challenges-busy-families",
-    destination: "/blog/meal-planning-for-busy-families",
+    destination: "/blog/tips-for-planning-family-friendly-weekly-meal-plan",
     permanent: true,
   },
   {
     source: "/blog/quick-weeknight-dinners-busy-families",
-    destination: "/blog/meal-planning-for-busy-families",
+    destination: "/blog/tips-for-planning-family-friendly-weekly-meal-plan",
     permanent: true,
   },
   {
@@ -57,32 +57,32 @@ export const blogRedirects: Redirect[] = [
   },
   {
     source: "/blog/best-family-meal-planner-apps",
-    destination: "/blog/best-meal-planner-apps",
+    destination: "/blog/how-to-choose-a-meal-planner",
     permanent: true,
   },
   {
     source: "/blog/best-weekly-meal-planner-apps",
-    destination: "/blog/best-meal-planner-apps",
+    destination: "/blog/how-to-choose-a-meal-planner",
     permanent: true,
   },
   {
     source: "/blog/best-meal-planner-apps-with-a-shopping-list",
-    destination: "/blog/best-meal-planner-apps",
+    destination: "/blog/how-to-choose-a-meal-planner",
     permanent: true,
   },
   {
     source: "/blog/best-digital-recipe-book-apps",
-    destination: "/blog/best-apps-to-save-recipes",
+    destination: "/blog/how-to-choose-a-meal-planner",
     permanent: true,
   },
   {
     source: "/blog/best-apps-to-save-recipes-from-social-media",
-    destination: "/blog/best-apps-to-save-recipes",
+    destination: "/blog/how-to-choose-a-meal-planner",
     permanent: true,
   },
   {
     source: "/blog/best-apps-to-turn-recipes-into-a-shopping-list",
-    destination: "/blog/best-shopping-list-apps",
+    destination: "/blog/how-to-choose-a-meal-planner",
     permanent: true,
   },
   {
@@ -103,6 +103,42 @@ export const blogRedirects: Redirect[] = [
   {
     source: "/blog/how-to-cook-chicken-thighs-perfectly-every-time",
     destination: "/blog",
+    permanent: true,
+  },
+  // Merged or renamed posts (1 December 2026)
+  {
+    source: "/blog/best-meal-planner-apps",
+    destination: "/blog/how-to-choose-a-meal-planner",
+    permanent: true,
+  },
+  {
+    source: "/blog/best-shopping-list-apps",
+    destination: "/blog/how-to-choose-a-meal-planner",
+    permanent: true,
+  },
+  {
+    source: "/blog/best-apps-to-save-recipes",
+    destination: "/blog/how-to-choose-a-meal-planner",
+    permanent: true,
+  },
+  {
+    source: "/blog/why-foodedo-is-best-choice-over-paprika",
+    destination: "/blog/foodedo-vs-paprika",
+    permanent: true,
+  },
+  {
+    source: "/blog/involve-kids-meal-planning-busy-families",
+    destination: "/blog/tips-for-planning-family-friendly-weekly-meal-plan",
+    permanent: true,
+  },
+  {
+    source: "/blog/meal-planning-for-busy-families",
+    destination: "/blog/tips-for-planning-family-friendly-weekly-meal-plan",
+    permanent: true,
+  },
+  {
+    source: "/blog/sneak-healthy-foods-into-kids-meals",
+    destination: "/blog/tips-for-planning-family-friendly-weekly-meal-plan",
     permanent: true,
   },
 ];

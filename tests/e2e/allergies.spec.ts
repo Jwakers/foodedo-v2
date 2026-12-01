@@ -395,13 +395,31 @@ test("saved-week ingredients use one drawer, preserve pending edits and save onl
     .getByRole("button", { name: "Edit this week", exact: true })
     .click();
   const drawer = page.getByRole("dialog");
+  const adjustmentPane = drawer.locator(
+    '[data-drawer-stack-view="adjustments"]',
+  );
+  await expect(adjustmentPane).toBeVisible();
   await drawer.getByRole("button", { name: "Add ingredients to use" }).click();
+  const ingredientPane = drawer.locator(
+    '[data-drawer-stack-view="ingredients"]',
+  );
+  await expect(ingredientPane).toBeVisible();
+  await expect(adjustmentPane.locator("xpath=../..")).toHaveAttribute(
+    "inert",
+    "",
+  );
+  const slidingTrack = ingredientPane.locator("xpath=../../..");
+  await expect(slidingTrack).toHaveCSS("transition-property", "transform");
   await expect(page.getByRole("dialog")).toHaveCount(1);
   await drawer
     .getByLabel("Search ingredients", { exact: true })
     .fill("spinach");
   await drawer.getByRole("button", { name: "Spinach", exact: true }).click();
   await drawer.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(ingredientPane).toHaveCount(0);
+  await expect(adjustmentPane.locator("xpath=../..")).not.toHaveAttribute(
+    "inert",
+  );
   await expect(
     drawer.getByRole("button", { name: "Add ingredients to use" }),
   ).toBeFocused();
@@ -454,4 +472,41 @@ test("saved-week ingredients use one drawer, preserve pending edits and save onl
       persistForFuture: false,
     }),
   ]);
+});
+
+test("saved-week ingredient panes respect reduced motion and reopen at the adjustment root", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page
+    .getByRole("button", { name: "Edit this week", exact: true })
+    .click();
+  const drawer = page.getByRole("dialog");
+  await drawer.getByRole("button", { name: "Add ingredients to use" }).click();
+  const ingredientPane = drawer.locator(
+    '[data-drawer-stack-view="ingredients"]',
+  );
+  await expect(ingredientPane).toBeVisible();
+  const track = ingredientPane.locator("xpath=../../..");
+  expect(
+    await track.evaluate((node) =>
+      parseFloat(getComputedStyle(node).transitionDuration),
+    ),
+  ).toBeLessThan(0.01);
+  await drawer
+    .getByRole("button", { name: "Close adjustments", exact: true })
+    .click();
+  await expect(drawer).not.toBeVisible();
+  await page
+    .getByRole("button", { name: "Edit this week", exact: true })
+    .click();
+  await expect(
+    drawer.getByRole("heading", { name: "Edit this saved week" }),
+  ).toBeVisible();
+  await expect(
+    drawer.locator('[data-drawer-stack-view="ingredients"]'),
+  ).toHaveCount(0);
+  expect(
+    await page.evaluate(() => window.allergyFixture.counts.adjustments),
+  ).toEqual([]);
 });

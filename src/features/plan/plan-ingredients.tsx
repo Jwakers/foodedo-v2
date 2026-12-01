@@ -144,7 +144,9 @@ export function PlanIngredientPicker({
   options,
   onCancel,
   onApply,
+  header,
 }: {
+  header?: ReactNode;
   value: PlanIngredient[];
   options: readonly PlanIngredient[];
   onCancel: () => void;
@@ -174,21 +176,23 @@ export function PlanIngredientPicker({
     .slice(0, 12);
   return (
     <>
-      <DrawerHeader className="flex-col items-stretch gap-4">
-        <Button
-          variant="inline"
-          className="min-h-11 self-start"
-          onClick={onCancel}
-        >
-          <ArrowLeft aria-hidden="true" className="size-4" /> Back
-        </Button>
-        <div>
-          <DrawerTitle>What do you have?</DrawerTitle>
-          <DrawerDescription className="mt-2">
-            Add ingredients you’d like to use in this plan.
-          </DrawerDescription>
-        </div>
-      </DrawerHeader>
+      {header ?? (
+        <DrawerHeader className="flex-col items-stretch gap-4">
+          <Button
+            variant="inline"
+            className="min-h-11 self-start"
+            onClick={onCancel}
+          >
+            <ArrowLeft aria-hidden="true" className="size-4" /> Back
+          </Button>
+          <div>
+            <DrawerTitle>What do you have?</DrawerTitle>
+            <DrawerDescription className="mt-2">
+              Add ingredients you’d like to use in this plan.
+            </DrawerDescription>
+          </div>
+        </DrawerHeader>
+      )}
       <DrawerBody className="min-h-0 flex-1">
         <label htmlFor={id} className="sr-only">
           Search ingredients

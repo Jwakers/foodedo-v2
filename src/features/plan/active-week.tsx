@@ -18,6 +18,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { ActivePlanAdjustDrawer } from "@/features/plan/active-plan-adjust-drawer";
 import { PlanMealRow } from "@/features/plan/plan-meal-row";
+import type { RecipePreviewTarget } from "@/features/recipes/recipe-preview-stack";
 import { PlanIngredientReuse } from "@/features/plan/plan-ingredient-reuse";
 import {
   formatGuestPlanSummary,
@@ -216,6 +217,25 @@ export function ActiveWeek({
         : [],
     ),
   );
+  const recipePreviewByDate = new Map<string, RecipePreviewTarget>(
+    plan.mealSlots.flatMap((slot) => {
+      const target: RecipePreviewTarget | null = slot.recipeId
+        ? {
+            type: "personal",
+            recipeId: slot.recipeId,
+            requestedServings: plan.servings,
+          }
+        : slot.catalogueMealId && slot.catalogueVersion != null
+          ? {
+              type: "catalogue",
+              catalogueMealId: slot.catalogueMealId,
+              catalogueVersion: slot.catalogueVersion,
+              requestedServings: plan.servings,
+            }
+          : null;
+      return target ? [[slot.date, target] as const] : [];
+    }),
+  );
   const plannedCount = plan.mealSlots.filter(
     (slot) => slot.status !== "skipped",
   ).length;
@@ -320,7 +340,7 @@ export function ActiveWeek({
       <PlanIngredientReuse
         rows={rows}
         ingredientsToUse={plan.ingredientsToUse}
-        recipeHrefByDate={recipeHrefByDate}
+        recipePreviewByDate={recipePreviewByDate}
       >
         <ul className="mt-5">
           {rows.map((row) => (

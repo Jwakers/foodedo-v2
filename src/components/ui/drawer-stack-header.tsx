@@ -21,11 +21,13 @@ export function DrawerStackHeader({
   description,
   backLabel = "Back",
   closeLabel = "Close",
+  onBack,
 }: {
   title: ReactNode;
   description?: ReactNode;
   backLabel?: string;
   closeLabel?: string;
+  onBack?: () => void;
 }) {
   const { canPop, pop } = useDrawerStack();
 
@@ -36,7 +38,7 @@ export function DrawerStackHeader({
           variant="ghost"
           size="headerIcon"
           aria-label={backLabel}
-          onClick={pop}
+          onClick={onBack ?? pop}
         >
           <ChevronLeft aria-hidden="true" className="size-5" strokeWidth={2} />
         </Button>

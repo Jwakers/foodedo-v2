@@ -35,11 +35,10 @@ import { cn } from "@/lib/utils/cn";
 import { personalRecipeCookPath, recipeCookPath } from "@/lib/routing/recipes";
 import { useRouter } from "next/navigation";
 
-export type RecipeDetailPresentation = "page" | "swapPreview";
+export type RecipeDetailPresentation = "page" | "preview";
 
 /**
- * Shared recipe body used by the standalone detail page and the swap-drawer
- * preview. Chrome (page header / drawer header / footers) stays outside.
+ * Shared recipe body used by the standalone detail page and drawer previews. Chrome (page header / drawer header / footers) stays outside.
  */
 export function RecipeDetailContent({
   meal,

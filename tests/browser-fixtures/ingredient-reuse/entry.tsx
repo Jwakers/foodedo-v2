@@ -6,35 +6,7 @@ import type { PlanIngredient } from "../../../src/lib/domain/ingredient-helpers"
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { PlanIngredientReuse } from "../../../src/features/plan/plan-ingredient-reuse";
-import type { GuestPlanMealRow } from "../../../src/lib/domain/plan-display";
-
-const rows: GuestPlanMealRow[] = ["curry", "pasta"].map((id, i) => ({
-  kind: "planned",
-  date: `2026-11-0${i + 1}`,
-  requestedServings: 2,
-  durationLabel: null,
-  meal: {
-    id,
-    slug: id,
-    position: i,
-    version: 1,
-    title:
-      i === 0
-        ? "Chickpea, roasted red pepper and spinach curry with fluffy basmati rice"
-        : "Pasta primavera",
-    proteinCategory: "meat-free",
-    servings: 4,
-    reuseIngredients: [
-      {
-        id: "spinach",
-        name: "spinach",
-        quantity: i === 0 ? "150" : "100",
-        unit: "g",
-        shoppingCategory: "fruit_and_veg",
-      },
-    ],
-  },
-}));
+import { rows } from "./data";
 
 function Fixture() {
   const [ingredients, setIngredients] = useState<PlanIngredient[]>([]);
@@ -54,6 +26,20 @@ function Fixture() {
       <PlanIngredientReuse
         ingredientsToUse={ingredients}
         rows={single ? rows.slice(0, 1) : rows}
+        recipePreviewByDate={
+          new URLSearchParams(location.search).has("saved")
+            ? new Map(
+                rows.map((row) => [
+                  row.date,
+                  {
+                    type: "personal" as const,
+                    recipeId: `saved-${row.date}`,
+                    requestedServings: 2,
+                  },
+                ]),
+              )
+            : undefined
+        }
       >
         {rows.map((row) =>
           row.kind === "planned" ? (

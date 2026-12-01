@@ -2,7 +2,6 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import { ChevronRight, Link2, X } from "lucide-react";
-import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -20,7 +19,10 @@ import { sharedPlanIngredients } from "@/lib/domain/ingredient-reuse";
 import { shoppingIngredientDisplayName } from "@/lib/domain/ingredient-names";
 import type { GuestPlanMealRow } from "@/lib/domain/plan-display";
 import { formatRecipeHeading } from "@/lib/domain/recipe-headings";
-import { recipeDetailPath } from "@/lib/routing/recipes";
+import {
+  RecipePreviewStack,
+  type RecipePreviewTarget,
+} from "@/features/recipes/recipe-preview-stack";
 
 import {
   matchingPlanIngredients,
@@ -45,35 +47,33 @@ export function PlanIngredientReuse({
   rows,
   ingredientsToUse = emptyIngredients,
   onEditIngredients,
-  recipeHrefByDate,
+  recipePreviewByDate,
   children,
 }: {
   rows: readonly GuestPlanMealRow[];
   ingredientsToUse?: readonly PlanIngredient[];
   onEditIngredients?: () => void;
-  recipeHrefByDate?: ReadonlyMap<string, string>;
+  recipePreviewByDate?: ReadonlyMap<string, RecipePreviewTarget>;
   children: ReactNode;
 }) {
   const ingredients = sharedPlanIngredients(rows);
   const names = ingredients
     .slice(0, 3)
     .map((item) => shoppingIngredientDisplayName(item.name, 1));
-  const hrefs =
-    recipeHrefByDate ??
+  const previews =
+    recipePreviewByDate ??
     new Map(
       rows.flatMap((row) =>
         row.kind === "planned"
           ? [
               [
                 row.date,
-                recipeDetailPath(
-                  row.meal.slug,
-                  {
-                    catalogueMealId: row.meal.id,
-                    catalogueVersion: row.meal.version,
-                  },
-                  row.requestedServings,
-                ),
+                {
+                  type: "catalogue",
+                  catalogueMealId: row.meal.id,
+                  catalogueVersion: row.meal.version,
+                  requestedServings: row.requestedServings,
+                } as RecipePreviewTarget,
               ] as const,
             ]
           : [],
@@ -120,75 +120,87 @@ export function PlanIngredientReuse({
                 />
               </button>
             </DrawerTrigger>
-            <DrawerContent>
-              <DrawerHeader className="items-start pb-5">
-                <div className="min-w-0 flex-1">
-                  <DrawerTitle>Shared ingredients</DrawerTitle>
-                  <DrawerDescription className="mt-2 text-14">
-                    Ingredients used in more than one meal, with the quantities
-                    for this plan.
-                  </DrawerDescription>
-                </div>
-                <DrawerClose asChild>
-                  <Button
-                    variant="ghost"
-                    size="rowIcon"
-                    aria-label="Close shared ingredients"
-                  >
-                    <X aria-hidden="true" className="size-5" />
-                  </Button>
-                </DrawerClose>
-              </DrawerHeader>
-              <DrawerBody>
-                <ul>
-                  {ingredients.map((item) => (
-                    <li
-                      key={`${item.name}:${item.category}`}
-                      className="border-b border-border py-4 first:pt-0"
-                    >
-                      <h3 className="font-display text-20 font-semibold leading-7 text-ink">
-                        {item.displayName}
-                      </h3>
-                      <ul className="mt-2">
-                        {item.sources.map((source) => (
-                          <li key={source.date}>
-                            <Link
-                              href={hrefs.get(source.date) ?? "/week"}
-                              className="flex min-h-14 items-center gap-3 py-2 focus-visible:outline-2 focus-visible:outline-cadmium"
-                            >
-                              <span className="min-w-0 flex-1">
-                                <span className="block text-14 leading-5 text-ink">
-                                  {formatRecipeHeading(source.title)}
-                                </span>
-                                <span className="mt-1 block text-13 leading-5 text-graphite">
-                                  {source.amounts.length > 0
-                                    ? source.amounts.join(" + ")
-                                    : "See recipe for quantity"}
-                                </span>
-                              </span>
-                              <ChevronRight
-                                aria-hidden="true"
-                                className="size-4 shrink-0 text-graphite"
-                              />
-                            </Link>
+            <DrawerContent className="max-h-[min(92dvh,52rem)]">
+              <RecipePreviewStack>
+                {(openRecipe) => (
+                  <>
+                    <DrawerHeader className="items-start pb-5">
+                      <div className="min-w-0 flex-1">
+                        <DrawerTitle>Shared ingredients</DrawerTitle>
+                        <DrawerDescription className="mt-2 text-14">
+                          Ingredients used in more than one meal, with the
+                          quantities for this plan.
+                        </DrawerDescription>
+                      </div>
+                      <DrawerClose asChild>
+                        <Button
+                          variant="ghost"
+                          size="rowIcon"
+                          aria-label="Close shared ingredients"
+                        >
+                          <X aria-hidden="true" className="size-5" />
+                        </Button>
+                      </DrawerClose>
+                    </DrawerHeader>
+                    <DrawerBody>
+                      <ul>
+                        {ingredients.map((item) => (
+                          <li
+                            key={`${item.name}:${item.category}`}
+                            className="border-b border-border py-4 first:pt-0"
+                          >
+                            <h3 className="font-display text-20 font-semibold leading-7 text-ink">
+                              {item.displayName}
+                            </h3>
+                            <ul className="mt-2">
+                              {item.sources.map((source) => (
+                                <li key={source.date}>
+                                  <button
+                                    type="button"
+                                    disabled={!previews.has(source.date)}
+                                    onClick={(event) => {
+                                      const target = previews.get(source.date);
+                                      if (target)
+                                        openRecipe(target, event.currentTarget);
+                                    }}
+                                    className="flex w-full text-left min-h-14 items-center gap-3 py-2 focus-visible:outline-2 focus-visible:outline-cadmium"
+                                  >
+                                    <span className="min-w-0 flex-1">
+                                      <span className="block text-14 leading-5 text-ink">
+                                        {formatRecipeHeading(source.title)}
+                                      </span>
+                                      <span className="mt-1 block text-13 leading-5 text-graphite">
+                                        {source.amounts.length > 0
+                                          ? source.amounts.join(" + ")
+                                          : "See recipe for quantity"}
+                                      </span>
+                                    </span>
+                                    <ChevronRight
+                                      aria-hidden="true"
+                                      className="size-4 shrink-0 text-graphite"
+                                    />
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
                           </li>
                         ))}
                       </ul>
-                    </li>
-                  ))}
-                </ul>
-                <p className="pt-4 text-13 leading-5 text-graphite">
-                  Recipe totals, not pack sizes. Shopping includes the full
-                  amount needed for every meal.
-                </p>
-              </DrawerBody>
-              <DrawerFooter>
-                <DrawerClose asChild>
-                  <Button variant="secondary" className="w-full">
-                    Back to my plan
-                  </Button>
-                </DrawerClose>
-              </DrawerFooter>
+                      <p className="pt-4 text-13 leading-5 text-graphite">
+                        Recipe totals, not pack sizes. Shopping includes the
+                        full amount needed for every meal.
+                      </p>
+                    </DrawerBody>
+                    <DrawerFooter>
+                      <DrawerClose asChild>
+                        <Button variant="secondary" className="w-full">
+                          Back to my plan
+                        </Button>
+                      </DrawerClose>
+                    </DrawerFooter>
+                  </>
+                )}
+              </RecipePreviewStack>
             </DrawerContent>
           </Drawer>
         ) : null}

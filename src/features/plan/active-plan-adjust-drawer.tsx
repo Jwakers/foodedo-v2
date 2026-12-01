@@ -13,11 +13,17 @@ import { useHouseholdSpace } from "@/features/household/household-context";
 
 import { useMutation } from "convex/react";
 import { Minus, Plus, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type ComponentProps } from "react";
 import { toast } from "sonner";
 
 import type { Id } from "../../../convex/_generated/dataModel";
 import { api } from "../../../convex/_generated/api";
+import {
+  DrawerStack,
+  DrawerStackView,
+  useDrawerStack,
+} from "@/components/ui/drawer-stack";
+import { DrawerStackHeader } from "@/components/ui/drawer-stack-header";
 import { Button } from "@/components/ui/button";
 import {
   PlanCounterButton,
@@ -64,12 +70,9 @@ export function ActivePlanAdjustDrawer({
   ingredientOptions?: readonly PlanIngredient[];
 }) {
   const { spaceArgs } = useHouseholdSpace();
-  const allergies = useAllergies();
   const adjustActivePlan = useMutation(api.mealPlans.adjustActivePlan);
   const [open, setOpen] = useState(false);
-  const [pane, setPane] = useState<"adjustments" | "allergies" | "ingredients">(
-    "adjustments",
-  );
+  const [stackKey, setStackKey] = useState(0);
   const ingredientButton = useRef<HTMLButtonElement>(null);
   const [ingredientsToUse, setIngredientsToUse] = useState(
     plan.ingredientsToUse ?? [],
@@ -102,8 +105,9 @@ export function ActivePlanAdjustDrawer({
         (baseline.ingredientsToUse ?? []).map(planIngredientKey).toSorted(),
       );
   function returnToAdjustments() {
-    setPane("adjustments");
-    requestAnimationFrame(() => ingredientButton.current?.focus());
+    requestAnimationFrame(() =>
+      ingredientButton.current?.focus({ preventScroll: true }),
+    );
   }
   const removedDates = planDatesRemovedByShortening({
     startDate: baseline.startDate,
@@ -121,7 +125,7 @@ export function ActivePlanAdjustDrawer({
 
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen) {
-      setPane("adjustments");
+      setStackKey((current) => current + 1);
       setReviewedPlan(plan);
       resetForm(plan);
     }
@@ -196,25 +200,9 @@ export function ActivePlanAdjustDrawer({
           Edit this week
         </Button>
       </DrawerTrigger>
-      <DrawerContent>
-        {pane === "ingredients" ? (
-          <PlanIngredientPicker
-            value={ingredientsToUse}
-            options={ingredientOptions}
-            onCancel={returnToAdjustments}
-            onApply={(next) => {
-              setIngredientsToUse(next);
-              returnToAdjustments();
-            }}
-          />
-        ) : pane === "allergies" ? (
-          <AllergyManagement
-            key={`${allergies.profileKey}:${allergies.ready}`}
-            onBack={() => setPane("adjustments")}
-            onClose={() => setOpen(false)}
-          />
-        ) : (
-          <>
+      <DrawerContent className="max-h-[min(92dvh,52rem)]">
+        <DrawerStack key={stackKey} rootId="adjustments">
+          <DrawerStackView id="adjustments" layout="fill">
             <DrawerHeader>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <DrawerTitle>Edit this saved week</DrawerTitle>
@@ -247,11 +235,10 @@ export function ActivePlanAdjustDrawer({
             </DrawerHeader>
 
             <DrawerBody className="flex flex-col pb-4">
-              <PlanIngredientEntry
+              <AdjustmentIngredientEntry
                 value={ingredientsToUse}
                 options={ingredientOptions}
                 onChange={setIngredientsToUse}
-                onManage={() => setPane("ingredients")}
                 disabled={isApplying}
                 buttonRef={ingredientButton}
               />
@@ -348,7 +335,7 @@ export function ActivePlanAdjustDrawer({
                 </div>
               </div>
 
-              <AllergyEntry savedLabel onManage={() => setPane("allergies")} />
+              <AdjustmentAllergyEntry />
 
               {hasSettingChanges ? (
                 <fieldset className="mt-3.5 flex flex-col gap-2">
@@ -387,10 +374,80 @@ export function ActivePlanAdjustDrawer({
                     : "Done"}
               </Button>
             </DrawerFooter>
-          </>
-        )}
+          </DrawerStackView>
+          <DrawerStackView id="ingredients" layout="fill">
+            <AdjustmentIngredientPicker
+              value={ingredientsToUse}
+              options={ingredientOptions}
+              onApply={setIngredientsToUse}
+              onReturn={returnToAdjustments}
+            />
+          </DrawerStackView>
+          <DrawerStackView id="allergies" layout="fill">
+            <AdjustmentAllergyManagement onClose={() => setOpen(false)} />
+          </DrawerStackView>
+        </DrawerStack>
       </DrawerContent>
     </Drawer>
+  );
+}
+
+/** Thin adapters let the existing controls participate in the shared push/pop stack. */
+function AdjustmentIngredientEntry(
+  props: Omit<ComponentProps<typeof PlanIngredientEntry>, "onManage">,
+) {
+  const { push } = useDrawerStack();
+  return (
+    <PlanIngredientEntry {...props} onManage={() => push("ingredients")} />
+  );
+}
+
+function AdjustmentIngredientPicker({
+  onReturn,
+  onApply,
+  ...props
+}: Omit<ComponentProps<typeof PlanIngredientPicker>, "onCancel" | "header"> & {
+  onReturn: () => void;
+}) {
+  const { pop } = useDrawerStack();
+  function back() {
+    pop();
+    onReturn();
+  }
+  return (
+    <PlanIngredientPicker
+      {...props}
+      onCancel={back}
+      onApply={(next) => {
+        onApply(next);
+        back();
+      }}
+      header={
+        <DrawerStackHeader
+          title="What do you have?"
+          description="Add ingredients you’d like to use in this plan."
+          closeLabel="Close adjustments"
+          onBack={back}
+        />
+      }
+    />
+  );
+}
+
+function AdjustmentAllergyEntry() {
+  const { push } = useDrawerStack();
+  return <AllergyEntry savedLabel onManage={() => push("allergies")} />;
+}
+
+function AdjustmentAllergyManagement({ onClose }: { onClose: () => void }) {
+  const { pop } = useDrawerStack();
+  const allergies = useAllergies();
+  return (
+    <AllergyManagement
+      key={`${allergies.profileKey}:${allergies.ready}`}
+      onBack={pop}
+      onClose={onClose}
+    />
   );
 }
 
