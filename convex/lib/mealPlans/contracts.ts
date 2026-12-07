@@ -6,6 +6,7 @@ import {
 } from "../recipeValidators";
 
 export const mealSlotViewValidator = v.object({
+  servingsOverride: v.optional(v.number()),
   planningKey: v.optional(v.string()),
   ingredientNames: v.optional(v.array(planIngredientValidator)),
   reuseIngredients: v.optional(v.array(recipeIngredientValidator)),
@@ -56,6 +57,7 @@ export const archivedMealPlanSummaryValidator = v.object({
 });
 
 export const mealChoiceValidator = v.object({
+  servingsOverride: v.optional(v.number()),
   date: v.string(),
   // Null keeps a free day in the bounded plan window without creating a slot.
   catalogueMealId: v.union(v.string(), v.null()),

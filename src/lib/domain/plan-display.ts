@@ -9,6 +9,7 @@ import {
 export type GuestPlanMealRow = {
   date: string;
   requestedServings?: number;
+  servingsOverride?: number;
 } & (
   | {
       kind: "planned";
@@ -92,6 +93,7 @@ export function formatMealDurationLabel(
 }
 
 export type ActivePlanMealSlot = {
+  servingsOverride?: number;
   allergenIds?: string[];
   possibleAllergenIds?: string[];
   _id?: string;
@@ -140,7 +142,8 @@ export function resolveGuestPlanMealRows({
     if (choice.catalogueMealId === null) {
       return {
         kind: "empty" as const,
-        requestedServings: draft.servings,
+        requestedServings: choice.servingsOverride ?? draft.servings,
+        servingsOverride: choice.servingsOverride,
         date: choice.date,
       };
     }
@@ -164,7 +167,8 @@ export function resolveGuestPlanMealRows({
       kind: "planned" as const,
       date: choice.date,
       meal,
-      requestedServings: draft.servings,
+      requestedServings: choice.servingsOverride ?? draft.servings,
+      servingsOverride: choice.servingsOverride,
       durationLabel: formatMealDurationLabel(
         meal.prepMinutes,
         meal.cookMinutes,
@@ -182,6 +186,7 @@ export function summarizeGuestPlanDraft(draft: GuestDraft) {
 }
 
 export type ActivePlanWeekSlot = {
+  servingsOverride?: number;
   planningKey?: string;
   recipeId?: string;
   ingredientNames?: import("./ingredient-helpers").PlanIngredient[];
@@ -284,7 +289,8 @@ export function resolveActivePlanWeekRows({
       kind: "planned" as const,
       date,
       meal,
-      requestedServings: servings,
+      requestedServings: slot.servingsOverride ?? servings,
+      servingsOverride: slot.servingsOverride,
       durationLabel: formatMealDurationLabel(
         meal.prepMinutes,
         meal.cookMinutes,

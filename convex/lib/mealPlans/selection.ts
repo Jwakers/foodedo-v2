@@ -89,6 +89,7 @@ export async function buildRegenerationProposal(
 
     mealChoices.push({
       date: slot.date,
+      servingsOverride: slot.servingsOverride,
       recipe: selectedCandidate.recipe,
       status: "planned" as const,
     });
@@ -122,7 +123,7 @@ export async function buildRegenerationProposal(
       servingNotice:
         minimumServingsNotice(
           candidate,
-          mealPlan.servings ?? defaultPlanServings,
+          mealSlot.servingsOverride ?? mealPlan.servings ?? defaultPlanServings,
         ) ?? undefined,
     });
   }

@@ -15,9 +15,11 @@ export type GuestPlanClaimResult =
 
 export type CurrentPlanForGuestClaim = {
   ingredientsToUse?: PlanIngredient[];
+  servings?: number;
   startDate: string;
   endDate: string;
   mealSlots: Array<{
+    servingsOverride?: number;
     date: string;
     catalogueMealId: string | null;
     catalogueVersion: number | null;
@@ -63,12 +65,14 @@ function currentPlanMatchesDraft(
   currentPlan: CurrentPlanForGuestClaim,
 ): boolean {
   if (
+    (currentPlan.servings !== undefined &&
+      currentPlan.servings !== draft.servings) ||
     JSON.stringify(
       (draft.ingredientsToUse ?? []).map(planIngredientKey).toSorted(),
     ) !==
-    JSON.stringify(
-      (currentPlan.ingredientsToUse ?? []).map(planIngredientKey).toSorted(),
-    )
+      JSON.stringify(
+        (currentPlan.ingredientsToUse ?? []).map(planIngredientKey).toSorted(),
+      )
   )
     return false;
   return guestDraftMatchesSavedPlan(

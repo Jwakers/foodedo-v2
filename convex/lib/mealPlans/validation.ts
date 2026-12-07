@@ -32,6 +32,7 @@ export async function validateGuestPlan(
       date: string;
       catalogueMealId: string | null;
       catalogueVersion: number | null;
+      servingsOverride?: number;
     }>;
   },
 ): Promise<"valid" | "catalogue_unsupported"> {
@@ -53,6 +54,15 @@ export async function validateGuestPlan(
 
   for (let index = 0; index < mealChoices.length; index += 1) {
     const choice = mealChoices[index]!;
+    if (
+      choice.servingsOverride !== undefined &&
+      (!Number.isInteger(choice.servingsOverride) ||
+        choice.servingsOverride < MINIMUM_PLAN_SERVINGS ||
+        choice.servingsOverride > MAXIMUM_PLAN_SERVINGS ||
+        choice.catalogueMealId === null)
+    ) {
+      throwInvalidPlan("The meal serving count is invalid.");
+    }
     if (choice.date !== addDaysToPlanDate(planStartDate, index)) {
       throwInvalidPlan("The plan contains an invalid date.");
     }

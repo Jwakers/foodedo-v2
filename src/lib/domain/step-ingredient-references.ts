@@ -1,3 +1,4 @@
+import type { ServingTextAmount } from "./step-ingredient-amounts";
 /** Stored Cook enrichment. The UI highlights supplied references without matching prose. */
 export type StepIngredientReference = {
   start: number;
@@ -17,6 +18,15 @@ export type StepIngredientMapping = {
   status: "complete" | "partial";
   /** Fixed amounts in prose/notes, independent of the bounded display references. */
   hasFixedAmounts?: boolean;
+  /** Complete numeric spans prepared alongside the original instruction. */
+  servingAmounts?: ServingTextAmount[];
+  hasUnscalableAmounts?: boolean;
+  supportingAmounts?: Array<{
+    kind: "note" | "ingredient_note";
+    id: string;
+    amounts: ServingTextAmount[];
+  }>;
+
   references: StepIngredientReference[];
 };
 
@@ -68,6 +78,18 @@ export function validStepIngredientReferences(
       mapping.references.every(
         (reference) => reference.status === "resolved",
       )) &&
+    (mapping.servingAmounts === undefined ||
+      (mapping.servingAmounts.length <= 64 &&
+        mapping.servingAmounts.every(
+          (amount, index, all) =>
+            Number.isInteger(amount.start) &&
+            Number.isInteger(amount.end) &&
+            amount.start >= (all[index - 1]?.end ?? 0) &&
+            amount.end > amount.start &&
+            amount.end <= text.length &&
+            Number.isFinite(amount.quantity) &&
+            amount.quantity > 0,
+        ))) &&
     mapping.references.length <= MAXIMUM_STEP_REFERENCES &&
     mapping.references.every((reference, index, all) => {
       if (

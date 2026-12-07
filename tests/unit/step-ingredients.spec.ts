@@ -393,7 +393,7 @@ test("serving scaling safely handles steps without ingredient mappings", () => {
   expect(model.ingredients[0]!.quantity).toBe("2");
 });
 
-test("fixed amounts in unchanged instructions retain authored servings across ingredient surfaces", () => {
+test("prepared fixed amounts scale with ingredients without mutating authored instructions", () => {
   for (const text of [
     "Add 1 tbsp of the oil.",
     "Add 2 finely chopped onions.",
@@ -405,10 +405,14 @@ test("fixed amounts in unchanged instructions retain authored servings across in
     input.servingScaling = "safe";
     const prepared = prepareRecipeContent(input);
     const model = recipeServingModel(prepared, 4);
-    expect(model.canScale).toBe(false);
-    expect(model.cookingServings).toBe(2);
-    expect(model.ingredients).toEqual(prepared.ingredients);
-    expect(prepared.servingScaling).toBe("safe"); // Enrichment never rewrites authored content.
+    expect(model.canScale).toBe(true);
+    expect(model.cookingServings).toBe(4);
+    expect(model.ingredients[0]?.quantity).toBe("8");
+    expect(model.steps?.[0].text).toBe(
+      text.replace("1 tbsp", "2 tbsp").replace("2 finely", "4 finely"),
+    );
+    expect(prepared.steps[0].text).toBe(text);
+    expect(prepared.servingScaling).toBe("safe");
   }
 });
 

@@ -235,3 +235,20 @@ test.describe("Cook Mode screen wake lock", () => {
     );
   });
 });
+
+test("the reported prawn recipe shows six-serving ingredients, scaled method amounts and matching Cook quantities", async ({
+  page,
+}) => {
+  await page.goto("https://minimum.fixture/recipes/view?servings=6&prawns=1");
+  await expect(page.getByText(/600 g/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Cook for 6/ })).toBeVisible();
+  await expect(page.locator("body")).toContainText(
+    "3 tablespoons of the lemon juice",
+  );
+  await expect(page.locator("body")).toContainText(
+    "180 ml of the reserved pasta water",
+  );
+  await page.goto("https://minimum.fixture/recipes/cook?servings=6&prawns=1");
+  await expect(page.getByText(/Mise en place · serves 6/)).toBeVisible();
+  await expect(page.getByText(/600 g/)).toBeVisible();
+});

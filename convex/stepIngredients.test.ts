@@ -194,14 +194,27 @@ test("owner edits rebuild links after ingredient deletion and text changes", asy
   expect(result!.steps[0].ingredientMapping!.references).toEqual([]);
 });
 
-test("backfill reconciles shopping quantities if a fixed method amount prevents scaling", async () => {
+test("backfill repairs previously frozen shopping quantities when method amounts can scale", async () => {
   const { t, ownerId, user } = await setup();
   await t.run(async (ctx) => {
     const recipeId = await ctx.db.insert("recipes", {
       ...content,
       ownerId,
       servingScaling: "safe",
-      steps: [{ id: "fry", text: "Add 1 onion." }],
+      steps: [
+        {
+          id: "fry",
+          text: "Add 1 onion.",
+          ingredientMapping: {
+            version: 1,
+            inputSignature: "legacy",
+            origin: "deterministic",
+            status: "partial",
+            hasFixedAmounts: true,
+            references: [],
+          },
+        },
+      ],
       source: { type: "manual" },
       updatedAt: 1,
     });
@@ -226,21 +239,21 @@ test("backfill reconciles shopping quantities if a fixed method amount prevents 
   });
   await user.mutation(api.shoppingLists.ensureForCurrentPlan, {});
   const plan = await user.query(api.mealPlans.getCurrent, {});
-  expect(plan!.mealSlots[0].servingScaling).toBe("source_only");
+  expect(plan!.mealSlots[0].servingScaling).toBe("safe");
   const cook = await user.query(api.recipes.getMine, {
     recipeId: plan!.mealSlots[0].recipeId,
   });
-  expect(cook!.servingScaling).toBe("source_only");
+  expect(cook!.servingScaling).toBe("safe");
   const before = await user.query(api.shoppingLists.getCurrent, {});
   expect(before.status).toBe("ready");
   if (before.status !== "ready" || !before.list)
     throw new Error("Expected a shopping list");
-  expect(before.list.items[0].sources[0].amount).toContain("1");
+  expect(before.list.items[0].sources[0].amount).toContain("2");
   // Simulate an already-materialised list from before the serving safeguard.
   await t.run(async (ctx) => {
     const item = await ctx.db.get(before.list!.items[0]._id);
     await ctx.db.patch(item!._id, {
-      sources: item!.sources!.map((source) => ({ ...source, amount: "2" })),
+      sources: item!.sources!.map((source) => ({ ...source, amount: "1" })),
     });
   });
   await user.mutation(api.shoppingLists.setItemChecked, {
@@ -253,6 +266,6 @@ test("backfill reconciles shopping quantities if a fixed method amount prevents 
   const after = await user.query(api.shoppingLists.getCurrent, {});
   if (after.status !== "ready" || !after.list)
     throw new Error("Expected a shopping list");
-  expect(after.list.items[0].sources[0].amount).toContain("1");
+  expect(after.list.items[0].sources[0].amount).toContain("2");
   expect(after.list.items[0].checked).toBe(true);
 });

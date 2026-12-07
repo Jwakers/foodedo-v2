@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  PlanMealServings,
+  type MealServingsControlProps,
+} from "./plan-meal-servings";
 import { matchingPlanIngredients } from "@/lib/domain/ingredient-helpers";
 import { usePlanIngredients } from "./plan-ingredient-reuse";
 import { PlanIngredientTags } from "./plan-ingredients";
@@ -56,6 +60,7 @@ export function PlanMealRow({
   onChooseMeal,
   readOnly = false,
   recipePreview,
+  ...servingsControl
 }: {
   row: GuestPlanMealRow;
   onRemoveMeal?: (date: string) => Promise<unknown> | void;
@@ -70,7 +75,7 @@ export function PlanMealRow({
   onChooseMeal?: (date: string) => Promise<unknown> | void;
   readOnly?: boolean;
   recipePreview?: RecipePreviewTarget | null;
-}) {
+} & MealServingsControlProps) {
   if (row.kind === "empty") {
     return (
       <div className="flex min-h-21.5 items-center gap-2.5 border-b border-border py-2.5">
@@ -118,6 +123,7 @@ export function PlanMealRow({
       onChooseMeal={onChooseMeal}
       readOnly={readOnly}
       recipePreview={recipePreview}
+      {...servingsControl}
     />
   );
 }
@@ -130,6 +136,7 @@ function PlannedMealRow({
   onChooseMeal,
   readOnly,
   recipePreview,
+  ...servingsControl
 }: {
   row: Extract<GuestPlanMealRow, { kind: "planned" }>;
   onRemoveMeal?: (date: string) => Promise<unknown> | void;
@@ -144,7 +151,7 @@ function PlannedMealRow({
   onChooseMeal?: (date: string) => Promise<unknown> | void;
   readOnly: boolean;
   recipePreview?: RecipePreviewTarget | null;
-}) {
+} & MealServingsControlProps) {
   const ingredientDescriptionId = useId();
   const hasIngredients =
     matchingPlanIngredients(row.meal, usePlanIngredients()).length > 0;
@@ -165,7 +172,9 @@ function PlannedMealRow({
       : recipePreview;
   const summary = (
     <>
-      <span className="relative h-16.5 w-20.5 shrink-0 overflow-hidden rounded-sm bg-mist">
+      <span
+        className={`absolute top-2.5 left-0 w-20.5 overflow-hidden rounded-sm bg-mist ${servingsControl.servingsOpen ? "h-16.5" : "bottom-2.5"}`}
+      >
         {row.meal.imageSrc ? (
           <Image
             src={row.meal.imageSrc}
@@ -220,51 +229,83 @@ function PlannedMealRow({
   );
 
   return (
-    <div className="flex min-h-21.5 items-center gap-2.5 border-b border-border py-2.5">
-      {target ? (
-        <RecipePreviewDrawer
-          target={target}
-          trigger={
-            <button
-              type="button"
-              aria-label={`View ${formatRecipeHeading(row.meal.title)} recipe`}
-              aria-describedby={
-                hasIngredients ? ingredientDescriptionId : undefined
-              }
-              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cadmium"
-            >
-              {summary}
-            </button>
-          }
-        />
-      ) : (
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          {summary}
-        </div>
-      )}
+    <div className="relative border-b border-border py-2.5">
+      <div
+        className={`flex items-center gap-2.5 ${servingsControl.servingsOpen ? "min-h-16.5" : "min-h-11"}`}
+      >
+        {target ? (
+          <RecipePreviewDrawer
+            target={target}
+            trigger={
+              <button
+                type="button"
+                aria-label={`View ${formatRecipeHeading(row.meal.title)} recipe`}
+                aria-describedby={
+                  hasIngredients ? ingredientDescriptionId : undefined
+                }
+                className="flex min-h-11 min-w-0 flex-1 items-center pl-23 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cadmium"
+              >
+                {summary}
+              </button>
+            }
+          />
+        ) : (
+          <div className="flex min-h-11 min-w-0 flex-1 items-center pl-23">
+            {summary}
+          </div>
+        )}
 
-      {readOnly ? null : (
-        <PlanMealActionsDrawer
+        {readOnly ? null : (
+          <PlanMealActionsDrawer
+            date={row.date}
+            mealTitle={formatRecipeHeading(row.meal.title)}
+            currentMeal={row.meal}
+            requestedServings={row.requestedServings}
+            onRemoveMeal={onRemoveMeal}
+            onReplaceMeal={onReplaceMeal}
+            onReplaceImportedMeal={onReplaceImportedMeal}
+            onChooseMeal={onChooseMeal}
+            trigger={
+              <Button
+                type="button"
+                variant="quiet"
+                size="icon"
+                aria-label={`Actions for ${formatRecipeHeading(row.meal.title)}`}
+              >
+                <Ellipsis
+                  aria-hidden="true"
+                  className="size-4"
+                  strokeWidth={2}
+                />
+              </Button>
+            }
+          />
+        )}
+      </div>
+      {row.requestedServings !== undefined ? (
+        <PlanMealServings
+          {...servingsControl}
           date={row.date}
-          mealTitle={formatRecipeHeading(row.meal.title)}
-          currentMeal={row.meal}
+          title={formatRecipeHeading(row.meal.title)}
           requestedServings={row.requestedServings}
-          onRemoveMeal={onRemoveMeal}
-          onReplaceMeal={onReplaceMeal}
-          onReplaceImportedMeal={onReplaceImportedMeal}
-          onChooseMeal={onChooseMeal}
-          trigger={
-            <Button
-              type="button"
-              variant="quiet"
-              size="icon"
-              aria-label={`Actions for ${formatRecipeHeading(row.meal.title)}`}
-            >
-              <Ellipsis aria-hidden="true" className="size-4" strokeWidth={2} />
-            </Button>
+          servingsOverride={row.servingsOverride}
+          quantityNotice={
+            row.meal.servings === undefined
+              ? "This recipe has no confirmed yield. Recipe and Shopping quantities stay as written."
+              : row.meal.servingScaling === "source_only"
+                ? `This recipe keeps its original quantities (${row.meal.servings} servings). It can’t be safely scaled.`
+                : servingNotice
+          }
+          onSetMealServings={
+            readOnly ? undefined : servingsControl.onSetMealServings
+          }
+          servingsDisabled={
+            readOnly ||
+            servingsControl.servingsDisabled ||
+            !servingsControl.onSetMealServings
           }
         />
-      )}
+      ) : null}
     </div>
   );
 }

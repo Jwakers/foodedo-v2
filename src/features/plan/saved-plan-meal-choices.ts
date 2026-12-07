@@ -6,6 +6,7 @@ import {
 import { countPlanDays } from "@/lib/domain/plan-display";
 
 export type SavedPlanMealChoice = {
+  servingsOverride?: number;
   date: string;
   catalogueMealId: string | null;
 };
@@ -20,9 +21,7 @@ export function savedPlanMealChoices({
   planEndDate?: string;
   mealSlots: ReadonlyArray<SavedPlanMealChoice>;
 }): SavedPlanMealChoice[] {
-  const byDate = new Map(
-    mealSlots.map((slot) => [slot.date, slot.catalogueMealId] as const),
-  );
+  const byDate = new Map(mealSlots.map((slot) => [slot.date, slot] as const));
 
   const rangeDays = planEndDate
     ? countPlanDays({ startDate: planStartDate, endDate: planEndDate })
@@ -33,7 +32,10 @@ export function savedPlanMealChoices({
     const date = addDaysToPlanDate(planStartDate, index);
     return {
       date,
-      catalogueMealId: byDate.get(date) ?? null,
+      catalogueMealId: byDate.get(date)?.catalogueMealId ?? null,
+      ...(byDate.get(date)?.servingsOverride === undefined
+        ? {}
+        : { servingsOverride: byDate.get(date)!.servingsOverride }),
     };
   });
 }

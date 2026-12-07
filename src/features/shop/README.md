@@ -72,3 +72,13 @@ Any expansion of this boundary requires a new product and architecture decision.
 Keep the plan's household count separate from each recipe's cooking quantity. A two-person plan with a minimum-four lasagna buys four portions of lasagna ingredients, while ordinary meals still buy two. Resolve through the shared recipe serving model before grouping; do not independently multiply by household servings. Respect `source_only` and missing-yield recipes. Repeated meal occurrences remain separate sources. “Used for” quantities and links carry the plan's requested servings so Detail/Cook explain the same quantities. Existing reconciliation preserves checks, removals, staples and extras. Leftovers are not credited against another meal automatically.
 
 Owner corrections to imported recipes reconcile every linked shopping list transactionally, including archived lists retained for delayed shopping. Temporary changes to servings in Detail/Cook do not mutate the stored recipe or its lists.
+
+## Per-meal serving overrides
+
+A dated meal slot may carry `servingsOverride` (1–20 whole servings). Its requested count is the override, otherwise the plan default. The recipe serving model still controls minimum yields and source-only scaling. Overrides belong to occurrences, so the same recipe on two dates can contribute different quantities. Changing a plan default preserves overrides; resetting a meal removes its override and restores inheritance. Swaps, rebasing and replanning retain the dated override; new days inherit the default.
+
+Serving edits reconcile the linked list in the same transaction as the slot and plan revision. Checks, removals, staple selections and manual extras follow the existing reconciliation rules. Stored and reconstructed legacy source links carry the per-occurrence requested count into Recipe and Cook. Household copies preserve overrides without editing the private plan; archived Week remains read-only. Guest changes stay in the local draft and are validated again on claim.
+
+Serving controls autosave after a 300ms pause, coalescing rapid taps and serializing subsequent edits while a save is in flight. Done flushes the latest count before closing. Prepared method/note amounts scale with ingredients; the fixed-amount safeguard now blocks only unsupported arithmetic instead of freezing an otherwise scalable recipe. Possible-leftover pack estimates recalculate from the same quantities and round the final total up to whole grams.
+
+Possible-leftover guidance appears only when the spare quantity is at least 15% of the total purchased pack weight, after combining uses across the plan. Smaller surpluses are omitted from guidance; required recipe and Shopping quantities remain unchanged. Exactly 15% qualifies.

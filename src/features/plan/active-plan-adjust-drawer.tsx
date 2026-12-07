@@ -308,7 +308,7 @@ export function ActivePlanAdjustDrawer({
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <p className="text-14 font-semibold text-ink">Servings</p>
                   <p className="text-12 text-graphite">
-                    Used for recipes and your shopping list
+                    Default for meals without custom servings
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">

@@ -19,6 +19,7 @@ import {
   rebaseGuestPlanStartDate,
   requestGuestPlanClaim,
   setGuestPlanMeal,
+  setGuestMealServings,
   shuffleGuestPlan,
   type GuestDraft,
 } from "@/lib/domain/guest-draft";
@@ -488,7 +489,17 @@ export async function beginReplannedGuestPlanDraft({
           emptySlotIndexes: intentionalFreeDayIndexes,
           recentPlanMealIds,
         });
-    let replanned = baseDraft;
+    let replanned = {
+      ...baseDraft,
+      mealChoices: baseDraft.mealChoices.map((choice) => {
+        const override = currentMealChoices.find(
+          (current) => current.date === choice.date,
+        )?.servingsOverride;
+        return choice.catalogueMealId !== null && override !== undefined
+          ? { ...choice, servingsOverride: override }
+          : choice;
+      }),
+    };
     for (let variant = 0; variant < catalogueMealIds.length; variant += 1) {
       replanned = shuffleGuestPlan(
         replanned,
@@ -526,6 +537,33 @@ export async function shuffleCurrentGuestPlanDraft({
       });
     const shuffled = shuffleGuestPlan(existing, catalogueMeals, now);
     return { draft: shuffled, write: true };
+  });
+}
+
+export async function updateGuestMealServings({
+  catalogue,
+  expectedDraft,
+  date,
+  servingsOverride,
+  now = Date.now(),
+  store = guestDraftStore(),
+}: {
+  catalogue: GuestCatalogueContract;
+  expectedDraft?: GuestDraft;
+  date: string;
+  servingsOverride: number | null;
+  now?: number;
+  store?: GuestDraftStore;
+}): Promise<GuestDraft> {
+  return store.runMutation((raw) => {
+    const existing = parseGuestDraft(raw, catalogue);
+    if (!existing) throw new Error(missingDraftMessage);
+    if (expectedDraft && !isSameDraftRevision(existing, expectedDraft))
+      throw new Error(
+        "This draft changed. Review the latest week before editing it.",
+      );
+    const draft = setGuestMealServings(existing, date, servingsOverride, now);
+    return { draft, write: draft !== existing };
   });
 }
 
@@ -742,6 +780,9 @@ export function guestPlanClaimMutationArgs(draft: GuestDraft) {
       date: choice.date,
       catalogueMealId: choice.catalogueMealId,
       catalogueVersion: choice.catalogueVersion,
+      ...(choice.servingsOverride === undefined
+        ? {}
+        : { servingsOverride: choice.servingsOverride }),
     })),
   };
 }
@@ -819,7 +860,8 @@ function isSameDraftRevision(
       expectedChoice !== undefined &&
       choice.date === expectedChoice.date &&
       choice.catalogueMealId === expectedChoice.catalogueMealId &&
-      choice.catalogueVersion === expectedChoice.catalogueVersion
+      choice.catalogueVersion === expectedChoice.catalogueVersion &&
+      choice.servingsOverride === expectedChoice.servingsOverride
     );
   });
 }

@@ -5,6 +5,9 @@ import { recipeServingModel } from "./ingredient-scaling";
 import { normaliseImportedDisplayAmount } from "./recipe-normalization";
 import type { CatalogueMeal } from "./recipes";
 
+// Only flag a meaningful surplus: at least 15% of the total amount bought.
+const minimumSparePercent = 15;
+
 // Example pack weights from UK retailer listings. Availability and sizes vary.
 const packs = [
   {
@@ -141,7 +144,11 @@ export function planPackLeftovers(
           : match?.[2].toLowerCase() === "kg"
             ? Number((quantity * 1000).toFixed(6))
             : quantity;
-      if (!Number.isSafeInteger(grams) || grams <= 0) {
+      if (
+        !Number.isFinite(grams) ||
+        !Number.isSafeInteger(Math.ceil(grams)) ||
+        grams <= 0
+      ) {
         uncertain.add(pack.name);
         continue;
       }
@@ -149,10 +156,12 @@ export function planPackLeftovers(
     }
   }
   return packs.flatMap(({ name, packGrams }) => {
-    const requiredGrams = totals.get(name) ?? 0;
+    const requiredGrams = Math.ceil(totals.get(name) ?? 0);
     const count = Math.ceil(requiredGrams / packGrams);
     const spareGrams = count * packGrams - requiredGrams;
-    return spareGrams > 0 && !uncertain.has(name)
+    return spareGrams > 0 &&
+      spareGrams * 100 >= count * packGrams * minimumSparePercent &&
+      !uncertain.has(name)
       ? [{ name, packGrams, requiredGrams, spareGrams, packs: count }]
       : [];
   });

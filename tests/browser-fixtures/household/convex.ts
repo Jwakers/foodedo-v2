@@ -112,6 +112,11 @@ const plan = (shared: boolean) => ({
           _id: shared ? "shared-slot" : "private-slot",
           slotId: shared ? "shared-slot" : "private-slot",
           date: "2030-11-01",
+          servingsOverride: JSON.parse(
+            sessionStorage.getItem("fixture:meal-servings") ?? "{}",
+          )["2030-11-01"],
+          servings: packLeftoversScenario() ? 4 : meal(shared).servings,
+          servingScaling: "safe",
           recipeId: shared ? "shared-recipe" : "private-recipe",
           isAvailable:
             new URLSearchParams(location.search).get("unavailable") !== "first",
@@ -134,6 +139,11 @@ const plan = (shared: boolean) => ({
                 _id: "second-slot",
                 slotId: "second-slot",
                 date: "2030-11-02",
+                servingsOverride: JSON.parse(
+                  sessionStorage.getItem("fixture:meal-servings") ?? "{}",
+                )["2030-11-02"],
+                servings: 4,
+                servingScaling: "safe",
                 recipeId: "second-recipe",
                 isAvailable: true,
                 catalogueMealId: "private-meal",
@@ -390,6 +400,35 @@ function queryResult(reference: FunctionReference<"query">, args?: unknown) {
 export function useMutation(reference: FunctionReference<"mutation">) {
   const mutate = async (args: Record<string, unknown>) => {
     const name = getFunctionName(reference);
+    if (name === "mealPlans:setMealServings") {
+      const writes = JSON.parse(
+        sessionStorage.getItem("fixture:serving-writes") ?? "[]",
+      );
+      writes.push(args);
+      sessionStorage.setItem("fixture:serving-writes", JSON.stringify(writes));
+      await new Promise((resolve) =>
+        setTimeout(
+          resolve,
+          Number(new URLSearchParams(location.search).get("save-delay") ?? 0),
+        ),
+      );
+      const revision = Number(
+        sessionStorage.getItem("fixture:plan-revision") ?? 1,
+      );
+      if (args.expectedUpdatedAt !== revision)
+        return { status: "plan_changed" };
+      const counts = JSON.parse(
+        sessionStorage.getItem("fixture:meal-servings") ?? "{}",
+      );
+      const date = String(args.date);
+      const previousOverride = counts[date] ?? null;
+      if (args.servingsOverride === null) delete counts[date];
+      else counts[date] = args.servingsOverride;
+      sessionStorage.setItem("fixture:meal-servings", JSON.stringify(counts));
+      sessionStorage.setItem("fixture:plan-revision", String(revision + 1));
+      change();
+      return { status: "updated", updatedAt: revision + 1, previousOverride };
+    }
     if (name === "mealPlans:planMeal" || name === "mealPlans:addPlanDay") {
       sessionStorage.setItem("fixture:planned-meal", JSON.stringify(args));
       return { status: "planned", date: args.date ?? "2030-11-04" };

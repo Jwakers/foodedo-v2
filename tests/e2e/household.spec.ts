@@ -1628,3 +1628,242 @@ test.describe("Home meal selector", () => {
     });
   }
 });
+
+test("meal serving bursts debounce, update live leftovers, and keep the closed row compact", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("https://household.fixture/?screen=week&pack-leftovers");
+  const trigger = page.getByRole("button", {
+    name: "Change servings for Family tomato pasta on 2030-11-01",
+  });
+  const note = page.getByRole("complementary", { name: "Possible leftovers" });
+  await expect(note).toContainText("750g needed");
+  await trigger.click();
+  const editor = page.getByRole("group", {
+    name: "Servings for Family tomato pasta on 2030-11-01",
+  });
+  const plus = editor.getByRole("button", { name: /Increase/ });
+  const minus = editor.getByRole("button", { name: /Decrease/ });
+  await minus.click({ clickCount: 2, delay: 20 });
+  await expect(
+    editor.getByRole("status", { name: /Serving count/ }),
+  ).toHaveText("2");
+  await expect(note).toContainText("375g needed");
+  await plus.click({ clickCount: 4, delay: 20 });
+  await expect(
+    editor.getByRole("status", { name: /Serving count/ }),
+  ).toHaveText("6");
+  await editor.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(note).toContainText("1125g needed");
+  await expect(note).toContainText("3 × 500g packs, 375g spare");
+  await expect(trigger).toHaveText("6 servings · Custom");
+  const writes = await page.evaluate(() =>
+    JSON.parse(sessionStorage.getItem("fixture:serving-writes") ?? "[]"),
+  );
+  expect(
+    writes.map((w: { servingsOverride: number }) => w.servingsOverride),
+  ).toEqual([2, 6]);
+  const row = trigger.locator("xpath=../..");
+  expect((await row.boundingBox())!.height).toBeLessThanOrEqual(112);
+  await row.screenshot({
+    path: "/private/tmp/foodedo-compact-meal-servings.png",
+  });
+});
+
+test("taps during a slow autosave are queued without throttling or losing the final count", async ({
+  page,
+}) => {
+  await page.goto(
+    "https://household.fixture/?screen=week&pack-leftovers&save-delay=500",
+  );
+  const trigger = page.getByRole("button", {
+    name: "Change servings for Family tomato pasta on 2030-11-01",
+  });
+  await trigger.click();
+  const editor = page.getByRole("group", {
+    name: "Servings for Family tomato pasta on 2030-11-01",
+  });
+  const plus = editor.getByRole("button", { name: /Increase/ });
+  await plus.click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(sessionStorage.getItem("fixture:serving-writes") ?? "[]")
+            .length,
+      ),
+    )
+    .toBe(1);
+  await expect(plus).toBeEnabled();
+  await plus.click();
+  await expect(
+    editor.getByRole("status", { name: /Serving count/ }),
+  ).toHaveText("6");
+  await editor.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(trigger).toHaveText("6 servings · Custom");
+  await expect(
+    page.getByRole("complementary", { name: "Possible leftovers" }),
+  ).toContainText("1125g needed");
+  const writes = await page.evaluate(() =>
+    JSON.parse(sessionStorage.getItem("fixture:serving-writes") ?? "[]"),
+  );
+  expect(
+    writes.map((w: { servingsOverride: number }) => w.servingsOverride),
+  ).toEqual([5, 6]);
+});
+
+test("leaving Week flushes a serving edit still waiting for its debounce", async ({
+  page,
+}) => {
+  await page.goto("https://household.fixture/?screen=week&pack-leftovers");
+  await page
+    .getByRole("button", {
+      name: "Change servings for Family tomato pasta on 2030-11-01",
+    })
+    .click();
+  const editor = page.getByRole("group", {
+    name: "Servings for Family tomato pasta on 2030-11-01",
+  });
+  await editor
+    .getByRole("button", { name: /Increase/ })
+    .click({ clickCount: 2, delay: 10 });
+  await page.getByRole("button", { name: "Shop tab", exact: true }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(sessionStorage.getItem("fixture:meal-servings") ?? "{}")[
+            "2030-11-01"
+          ],
+      ),
+    )
+    .toBe(6);
+  await page.getByRole("button", { name: "Week tab", exact: true }).click();
+  await expect(
+    page.getByRole("button", {
+      name: "Change servings for Family tomato pasta on 2030-11-01",
+    }),
+  ).toHaveText("6 servings · Custom");
+});
+
+test("Possible leftovers hides a negligible surplus and returns when a serving edit makes it meaningful", async ({
+  page,
+}) => {
+  await page.goto("https://household.fixture/?screen=week&pack-leftovers");
+  const note = page.getByRole("complementary", { name: "Possible leftovers" });
+  await expect(note).toContainText("750g needed");
+  await page
+    .getByRole("button", {
+      name: "Change servings for Family tomato pasta on 2030-11-01",
+    })
+    .click();
+  const editor = page.getByRole("group", {
+    name: "Servings for Family tomato pasta on 2030-11-01",
+  });
+  await editor.getByRole("button", { name: /Increase/ }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(sessionStorage.getItem("fixture:meal-servings") ?? "{}")[
+            "2030-11-01"
+          ],
+      ),
+    )
+    .toBe(5);
+  await expect(note).toHaveCount(0);
+  await editor.getByRole("button", { name: /Increase/ }).click();
+  await expect(note).toContainText("1125g needed");
+  await expect(note).toContainText("375g spare");
+});
+
+test("debounced edits on two different meals save in order without a stale revision failure", async ({
+  page,
+}) => {
+  await page.goto(
+    "https://household.fixture/?screen=week&pack-leftovers&meals=multiple&save-delay=500",
+  );
+  const first = page.getByRole("button", {
+    name: "Change servings for Family tomato pasta on 2030-11-01",
+  });
+  const second = page.getByRole("button", {
+    name: "Change servings for Another plan dinner on 2030-11-02",
+  });
+  await first.click();
+  await page
+    .getByRole("group", {
+      name: "Servings for Family tomato pasta on 2030-11-01",
+    })
+    .getByRole("button", { name: /Increase/ })
+    .click();
+  await second.click();
+  const editor = page.getByRole("group", {
+    name: "Servings for Another plan dinner on 2030-11-02",
+  });
+  await editor.getByRole("button", { name: /Decrease/ }).click();
+  await editor.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(first).toHaveText("5 servings · Custom");
+  await expect(second).toBeVisible();
+  await expect(second).toHaveText("3 servings · Custom");
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        JSON.parse(sessionStorage.getItem("fixture:meal-servings") ?? "{}"),
+      ),
+    )
+    .toEqual({ "2030-11-01": 5, "2030-11-02": 3 });
+  const writes = await page.evaluate(() =>
+    JSON.parse(sessionStorage.getItem("fixture:serving-writes") ?? "[]"),
+  );
+  expect(
+    writes.map(
+      (write: { expectedUpdatedAt: number }) => write.expectedUpdatedAt,
+    ),
+  ).toEqual([1, 2]);
+});
+
+test("Undo and an edit to another meal use the same save queue", async ({
+  page,
+}) => {
+  await page.goto(
+    "https://household.fixture/?screen=week&pack-leftovers&meals=multiple&save-delay=300",
+  );
+  const first = page.getByRole("button", {
+    name: "Change servings for Family tomato pasta on 2030-11-01",
+  });
+  const second = page.getByRole("button", {
+    name: "Change servings for Another plan dinner on 2030-11-02",
+  });
+  await first.click();
+  const firstEditor = page.getByRole("group", {
+    name: "Servings for Family tomato pasta on 2030-11-01",
+  });
+  await firstEditor.getByRole("button", { name: /Increase/ }).click();
+  await firstEditor.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(first).toBeVisible();
+  await second.click();
+  const secondEditor = page.getByRole("group", {
+    name: "Servings for Another plan dinner on 2030-11-02",
+  });
+  await secondEditor.getByRole("button", { name: /Decrease/ }).click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await secondEditor.getByRole("button", { name: "Done", exact: true }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        JSON.parse(sessionStorage.getItem("fixture:meal-servings") ?? "{}"),
+      ),
+    )
+    .toEqual({ "2030-11-02": 3 });
+  await expect(first).toHaveText("4 servings");
+  await expect(second).toBeVisible();
+  const writes = await page.evaluate(() =>
+    JSON.parse(sessionStorage.getItem("fixture:serving-writes") ?? "[]"),
+  );
+  expect(
+    writes.map(
+      (write: { expectedUpdatedAt: number }) => write.expectedUpdatedAt,
+    ),
+  ).toEqual([1, 2, 3]);
+});

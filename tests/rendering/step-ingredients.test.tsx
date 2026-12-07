@@ -34,10 +34,11 @@ const recipe: RecipeContent = {
 };
 function render(input: RecipeContent, servings = 4) {
   const prepared = prepareRecipeContent(input);
+  const model = recipeServingModel(prepared, servings);
   return renderToStaticMarkup(
     <StepIngredientContent
-      step={prepared.steps[0]!}
-      ingredients={recipeServingModel(prepared, servings).ingredients}
+      step={model.steps![0]}
+      ingredients={model.ingredients}
     />,
   );
 }
@@ -117,7 +118,7 @@ test("remaining amounts and explicit portions label totals without inventing ari
   ]) {
     const html = render({ ...recipe, steps: [{ id: "add", text }] });
     expect(html.toLowerCase()).toContain("recipe total");
-    expect(html).toContain(text === "Add 1 onion." ? "1 onion" : "2 onions");
+    expect(html).toContain("2 onions");
   }
 });
 

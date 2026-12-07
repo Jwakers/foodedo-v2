@@ -31,6 +31,7 @@ export async function buildMealPlanView(
       if (recipe === null || recipe.ownerId !== ownerId) {
         return {
           _id: mealSlot._id,
+          servingsOverride: mealSlot.servingsOverride,
           date: mealSlot.date,
           recipeId: mealSlot.recipeId,
           isAvailable: false,
@@ -59,6 +60,7 @@ export async function buildMealPlanView(
 
       return {
         _id: mealSlot._id,
+        servingsOverride: mealSlot.servingsOverride,
         date: mealSlot.date,
         recipeId: recipe._id,
         isAvailable: true,

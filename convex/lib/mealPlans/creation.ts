@@ -60,6 +60,7 @@ export async function createPlanFromGuestMealChoices(
       date: string;
       catalogueMealId: string | null;
       catalogueVersion: number | null;
+      servingsOverride?: number;
     }>;
     createdAt: number;
   },
@@ -75,6 +76,7 @@ export async function createPlanFromGuestMealChoices(
       date: string;
       catalogueMealId: string;
       catalogueVersion: number;
+      servingsOverride?: number;
     } => choice.catalogueMealId !== null && choice.catalogueVersion !== null,
   );
   if (plannedChoices.length === 0) {
@@ -102,6 +104,7 @@ export async function createPlanFromGuestMealChoices(
       mealPlanId,
       ownerId,
       date: choice.date,
+      servingsOverride: choice.servingsOverride,
       recipeId,
       status: "planned",
       createdAt,
@@ -158,6 +161,7 @@ export async function createPlanFromRecipeChoices(
       mealPlanId,
       ownerId,
       date: choice.date,
+      servingsOverride: choice.servingsOverride,
       recipeId,
       status: choice.status,
       createdAt,

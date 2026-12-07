@@ -18,6 +18,7 @@ export type PlanRecipeReference =
     };
 
 export type PlanRecipeChoice = {
+  servingsOverride?: number;
   date: string;
   recipe: PlanRecipeReference;
   status: Doc<"mealSlots">["status"];

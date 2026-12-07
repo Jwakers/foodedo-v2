@@ -77,6 +77,8 @@ function Screen() {
           <PlanReviewReady
             mode="standard"
             summary="4 servings"
+            defaultServings={4}
+            onSetMealServings={async () => {}}
             rows={[
               {
                 kind: "planned",

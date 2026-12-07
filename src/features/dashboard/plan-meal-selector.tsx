@@ -154,16 +154,17 @@ export function PlanMealSelector({
   }
 
   if (!selected) return null;
+  const mealServings = selected.servingsOverride ?? servings;
   const reference = {
     catalogueMealId: selected.catalogueMealId ?? undefined,
     catalogueVersion: selected.catalogueVersion ?? undefined,
   };
   const detailPath = selected.recipeId
-    ? personalRecipeDetailPath(selected.recipeId, servings, servings)
-    : recipeDetailPath(selected.catalogueMealSlug!, reference, servings);
+    ? personalRecipeDetailPath(selected.recipeId, mealServings, mealServings)
+    : recipeDetailPath(selected.catalogueMealSlug!, reference, mealServings);
   const cookPath = selected.recipeId
-    ? personalRecipeCookPath(selected.recipeId, servings, servings)
-    : recipeCookPath(selected.catalogueMealSlug!, servings, reference);
+    ? personalRecipeCookPath(selected.recipeId, mealServings, mealServings)
+    : recipeCookPath(selected.catalogueMealSlug!, mealServings, reference);
   const duration = formatMealDurationLabel(
     selected.prepMinutes ?? undefined,
     selected.cookMinutes ?? undefined,
@@ -324,7 +325,7 @@ export function PlanMealSelector({
               <span aria-hidden="true">·</span>
             </>
           ) : null}
-          <span>Serves {servings}</span>
+          <span>Serves {mealServings}</span>
         </p>
         {selected.description?.trim() ? (
           <p className="line-clamp-2 h-10 text-14 leading-5 text-graphite">

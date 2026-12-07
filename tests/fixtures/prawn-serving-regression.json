@@ -1,0 +1,185 @@
+{
+  "title": "Lemon Garlic Butter Prawn Spaghetti",
+  "servings": 4,
+  "servingScaling": "safe",
+  "proteinCategory": "fish",
+  "ingredients": [
+    {
+      "id": "ingredient-f45a889831dc12cb",
+      "name": "spaghetti",
+      "quantity": "320",
+      "shoppingCategory": "pantry",
+      "unit": "g"
+    },
+    {
+      "id": "ingredient-c900df55b4f72486",
+      "name": "raw king prawns",
+      "note": "peeled and deveined, thawed if frozen and well drained",
+      "noteRefs": ["note-prawn-weight"],
+      "quantity": "400",
+      "shoppingCategory": "meat_and_fish",
+      "unit": "g"
+    },
+    {
+      "id": "ingredient-olive-oil-15ml",
+      "name": "olive oil",
+      "quantity": "15",
+      "shoppingCategory": "pantry",
+      "unit": "ml"
+    },
+    {
+      "id": "ingredient-6ec4aa8ab24443f9",
+      "name": "unsalted butter",
+      "quantity": "40",
+      "shoppingCategory": "dairy_and_eggs",
+      "unit": "g"
+    },
+    {
+      "id": "ingredient-ad42b458658fb023",
+      "name": "garlic",
+      "note": "finely chopped",
+      "quantity": "4",
+      "shoppingCategory": "fruit_and_veg",
+      "unit": "clove"
+    },
+    {
+      "id": "ingredient-f3caff189d3dfc34",
+      "name": "lemon",
+      "note": "zested, then juiced",
+      "noteRefs": ["note-lemon-balance"],
+      "quantity": "1",
+      "shoppingCategory": "fruit_and_veg",
+      "unit": "whole"
+    },
+    {
+      "id": "ingredient-cherry-tomatoes-250g",
+      "name": "cherry tomatoes",
+      "note": "halved",
+      "quantity": "250",
+      "shoppingCategory": "fruit_and_veg",
+      "unit": "g"
+    },
+    {
+      "id": "ingredient-baby-spinach-120g",
+      "name": "baby spinach",
+      "quantity": "120",
+      "shoppingCategory": "fruit_and_veg",
+      "unit": "g"
+    },
+    {
+      "id": "ingredient-97427af52f02819c",
+      "name": "flat-leaf parsley",
+      "note": "finely chopped",
+      "quantity": "20",
+      "shoppingCategory": "fruit_and_veg",
+      "unit": "g"
+    },
+    {
+      "id": "ingredient-8ce8068923daf1ff",
+      "name": "salt",
+      "quantity": "to taste",
+      "shoppingCategory": "pantry"
+    },
+    {
+      "id": "ingredient-e372feeff627aaba",
+      "name": "black pepper",
+      "quantity": "to taste",
+      "shoppingCategory": "pantry"
+    }
+  ],
+  "notes": [
+    {
+      "id": "note-prawn-weight",
+      "label": "Prawn specification",
+      "text": "Use raw prawns here, not cooked ones. The quantity given is thawed and drained weight."
+    },
+    {
+      "id": "note-lemon-balance",
+      "label": "Lemon",
+      "text": "Start with 2 tablespoons of lemon juice, then add more at the end if you want a sharper finish; lemons vary in size and acidity."
+    }
+  ],
+  "id": "lemon-garlic-butter-prawns",
+  "slug": "lemon-garlic-butter-prawns",
+  "version": 2,
+  "position": 0,
+  "steps": [
+    {
+      "id": "step-prep-prawns-and-veg",
+      "noteRefs": ["note-prawn-weight"],
+      "text": "Prepare everything before you start cooking: finely grate the lemon zest and squeeze the juice, halve the tomatoes, chop the parsley and pat the prawns dry with kitchen paper. Keep the raw prawns, their packaging and anything that has touched them away from the parsley and any cooked food, then wash your hands and the work surface well."
+    },
+    {
+      "id": "step-8d6b5ab860b275ed",
+      "text": "Bring a large saucepan of well-salted water to the boil. Add the spaghetti, stir well and cook for 8–10 minutes, or according to the packet, until al dente. Reserve about 240 ml of the pasta water, then drain. While the pasta cooks, start the sauce.",
+      "timerCues": [
+        {
+          "durationSeconds": 480,
+          "id": "timer-spaghetti-first-check",
+          "label": "Spaghetti: first al dente check"
+        }
+      ]
+    },
+    {
+      "id": "step-f39f65d35b5780ea",
+      "text": "Meanwhile, heat a large 28–30 cm frying pan over medium heat. Add the olive oil and half the butter. When the butter foams, add the tomatoes with a pinch of salt and cook for 3–4 minutes until they start to soften and release a little juice. Stir in the garlic and cook for 30–60 seconds, stirring, until fragrant but not browned.",
+      "timerCues": [
+        {
+          "durationSeconds": 180,
+          "id": "timer-tomatoes-soften-check",
+          "label": "Tomatoes: first soften check"
+        },
+        {
+          "durationSeconds": 30,
+          "id": "timer-5632d8e1e2416410",
+          "label": "Garlic: first fragrance check"
+        }
+      ]
+    },
+    {
+      "id": "step-e2a6e2d4e61447db",
+      "noteRefs": ["note-prawn-weight"],
+      "text": "Turn the heat up to medium-high. Add the prawns in a single layer and season lightly with black pepper and a little salt. Cook for 1–2 minutes on the first side until the underside is opaque, then turn and cook for 1–2 minutes on the second side until the thickest parts are opaque all the way through and the prawns are just firm. Do not overcrowd the pan; if needed, cook them in 2 batches.",
+      "timerCues": [
+        {
+          "durationSeconds": 60,
+          "id": "timer-f7e523f408f0a1c1",
+          "label": "Prawns: first side check"
+        },
+        {
+          "durationSeconds": 60,
+          "id": "timer-prawns-second-side-check",
+          "label": "Prawns: second side check"
+        }
+      ]
+    },
+    {
+      "id": "step-finish-sauce-with-spinach",
+      "noteRefs": ["note-lemon-balance"],
+      "text": "Reduce the heat to low. Add the remaining butter, the lemon zest, 2 tablespoons of the lemon juice, the spinach and 120 ml of the reserved pasta water. Stir for 1–2 minutes until the spinach wilts and the butter and pasta water form a light sauce.",
+      "timerCues": [
+        {
+          "durationSeconds": 60,
+          "id": "timer-spinach-wilt-check",
+          "label": "Spinach and sauce: first wilt check"
+        }
+      ]
+    },
+    {
+      "id": "step-3aaff10370660f71",
+      "noteRefs": ["note-lemon-balance"],
+      "text": "Add the drained spaghetti and most of the parsley. Toss for 1–2 minutes until the sauce turns glossy and lightly coats the pasta, adding more pasta water a splash at a time if it looks dry. Taste and add more lemon juice, salt and pepper as needed.",
+      "timerCues": [
+        {
+          "durationSeconds": 60,
+          "id": "timer-19a9302c8b5a9dbd",
+          "label": "Pasta toss: first sauce check"
+        }
+      ]
+    },
+    {
+      "id": "step-e14d76498b658d7c",
+      "text": "Divide between warm bowls and scatter over the remaining parsley. Serve straight away."
+    }
+  ]
+}

@@ -25,6 +25,8 @@ export function PlanReviewReady({
   ingredientsToUse,
   onEditIngredients,
   rows,
+  defaultServings,
+  onSetMealServings,
   isSaving,
   isShuffling,
   isAddingDay,
@@ -39,6 +41,11 @@ export function PlanReviewReady({
   mode: "standard" | "replan";
   summary: string;
   rows: GuestPlanMealRow[];
+  defaultServings: number;
+  onSetMealServings: (
+    date: string,
+    servingsOverride: number | null,
+  ) => Promise<void>;
   ingredientsToUse?: import("@/lib/domain/ingredient-helpers").PlanIngredient[];
   onEditIngredients?: () => void;
   isSaving: boolean;
@@ -61,6 +68,8 @@ export function PlanReviewReady({
     retire("home");
   }, [retire]);
   const { household, isHousehold } = useHouseholdSpace();
+  const [servingsEditor, setServingsEditor] = useState<string | null>(null);
+  const [savingServings, setSavingServings] = useState(false);
   const [saveDrawerOpen, setSaveDrawerOpen] = useState(false);
   const [isPreparingSignIn, setIsPreparingSignIn] = useState(false);
   // Closing the drawer for Clerk must not clear the pending claim key.
@@ -135,6 +144,10 @@ export function PlanReviewReady({
         <p className="text-13 text-graphite">Cook these meals in any order.</p>
       </div>
 
+      <p className="mt-2 text-13 text-graphite">
+        Default: {defaultServings} servings per meal
+      </p>
+
       {mode === "replan" ? (
         <p className="mt-4 rounded-sm bg-mist px-3 py-2.5 text-13 leading-5 text-graphite">
           Your date range, servings and empty slots stay the same. Saving
@@ -164,6 +177,25 @@ export function PlanReviewReady({
             <li key={row.date}>
               <PlanMealRow
                 row={row}
+                defaultServings={defaultServings}
+                servingsOpen={servingsEditor === row.date}
+                onServingsOpenChange={(open) =>
+                  setServingsEditor(open ? row.date : null)
+                }
+                servingsDisabled={
+                  isSaving ||
+                  isShuffling ||
+                  isAddingDay ||
+                  (savingServings && servingsEditor !== row.date)
+                }
+                onSetMealServings={async (date, value) => {
+                  setSavingServings(true);
+                  try {
+                    await onSetMealServings(date, value);
+                  } finally {
+                    setSavingServings(false);
+                  }
+                }}
                 onRemoveMeal={onRemoveMeal}
                 onReplaceMeal={onReplaceMeal}
                 onChooseMeal={onChooseMeal}
@@ -178,7 +210,7 @@ export function PlanReviewReady({
         <div className="flex flex-col items-center gap-1.5 border-b border-border py-4">
           <Button
             variant="secondary"
-            disabled={isAddingDay || isSaving || isShuffling}
+            disabled={isAddingDay || isSaving || isShuffling || savingServings}
             aria-busy={isAddingDay}
             className="h-11 w-full rounded-full border-leaf text-13 font-semibold text-leaf hover:border-leaf hover:bg-leaf-soft disabled:border-border"
             onClick={() => {
@@ -223,7 +255,7 @@ export function PlanReviewReady({
         <div className="mx-auto flex w-full max-w-175 flex-col gap-2 px-page-inline pt-3">
           <Button
             className="w-full"
-            disabled={isSaving || isAddingDay}
+            disabled={isSaving || isAddingDay || savingServings}
             aria-busy={isSaving}
             onClick={handlePrimarySave}
           >
@@ -239,7 +271,7 @@ export function PlanReviewReady({
           <Button
             variant="inline"
             size="block"
-            disabled={isShuffling || isSaving || isAddingDay}
+            disabled={isShuffling || isSaving || isAddingDay || savingServings}
             aria-busy={isShuffling}
             onClick={() => {
               void (async () => {

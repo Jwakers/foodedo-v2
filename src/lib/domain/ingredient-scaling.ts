@@ -1,3 +1,4 @@
+import type { ServingTextAmount } from "./step-ingredient-amounts";
 import {
   RECIPE_LIMITS,
   type RecipeContent,
@@ -11,21 +12,24 @@ type ServingMetadata = Pick<
 > & {
   source?: Pick<RecipeSource, "type">;
   steps?: RecipeContent["steps"];
+  notes?: RecipeContent["notes"];
 };
 
 /** Older private imports must keep their authored amounts until proven scalable. */
 export function recipeServingScaling(
   recipe: Pick<ServingMetadata, "servingScaling" | "source" | "steps">,
 ) {
-  // An unchanged instruction containing a fixed amount cannot silently scale.
-  // Inspect validated metadata only; Cook does not parse method prose.
+  // Scale fixed instruction amounts only when their prepared numeric spans are complete.
+  // Cook consumes these mappings; it never discovers amounts in method prose.
   if (
     recipe.steps?.some(
       (step) =>
-        step.ingredientMapping?.hasFixedAmounts ||
-        step.ingredientMapping?.references.some(
-          (reference) => reference.usage === "instruction_amount",
-        ),
+        step.ingredientMapping?.hasUnscalableAmounts ||
+        ((step.ingredientMapping?.hasFixedAmounts ||
+          step.ingredientMapping?.references.some(
+            (reference) => reference.usage === "instruction_amount",
+          )) &&
+          step.ingredientMapping?.hasUnscalableAmounts !== false),
     )
   )
     return "source_only";
@@ -104,6 +108,35 @@ function formatScaledNumber(value: number) {
   return String(rounded);
 }
 
+function scaledText(
+  text: string,
+  amounts: readonly ServingTextAmount[] | undefined,
+  factor: number,
+) {
+  const replacements = (amounts ?? []).map((amount) => ({
+    ...amount,
+    text: formatScaledNumber(amount.quantity * factor),
+  }));
+  let cursor = 0;
+  let value = "";
+  for (const amount of replacements) {
+    value += text.slice(cursor, amount.start) + amount.text;
+    cursor = amount.end;
+  }
+  value += text.slice(cursor);
+  const offset = (position: number) =>
+    position +
+    replacements.reduce(
+      (delta, amount) =>
+        delta +
+        (amount.end <= position
+          ? amount.text.length - (amount.end - amount.start)
+          : 0),
+      0,
+    );
+  return { text: value, offset };
+}
+
 /** The same serving policy is used before displaying or buying any ingredients. */
 export function resolveRecipeServings(
   recipe: ServingMetadata,
@@ -129,16 +162,77 @@ export function recipeServingModel(
   requestedServings: number,
 ) {
   const resolved = resolveRecipeServings(recipe, requestedServings);
+  const factor =
+    resolved.canScale &&
+    resolved.cookingServings !== undefined &&
+    recipe.servings
+      ? resolved.cookingServings / recipe.servings
+      : 1;
+  const support = new Map(
+    recipe.steps?.[0]?.ingredientMapping?.supportingAmounts?.map((entry) => [
+      `${entry.kind}:${entry.id}`,
+      entry.amounts,
+    ]),
+  );
   return {
     ...resolved,
-    ingredients:
-      resolved.canScale && resolved.cookingServings !== undefined
-        ? scaleIngredients(
-            recipe.ingredients,
-            recipe.servings,
-            resolved.cookingServings,
-          )
-        : [...recipe.ingredients],
+    ingredients: (resolved.canScale && resolved.cookingServings !== undefined
+      ? scaleIngredients(
+          recipe.ingredients,
+          recipe.servings,
+          resolved.cookingServings,
+        )
+      : [...recipe.ingredients]
+    ).map((line) =>
+      factor === 1 || !line.note
+        ? line
+        : {
+            ...line,
+            note: scaledText(
+              line.note,
+              support.get(`ingredient_note:${line.id}`),
+              factor,
+            ).text,
+          },
+    ),
+    steps: recipe.steps?.map((step) => {
+      if (factor === 1 || !step.ingredientMapping?.servingAmounts?.length)
+        return step;
+      const scaled = scaledText(
+        step.text,
+        step.ingredientMapping.servingAmounts,
+        factor,
+      );
+      return {
+        ...step,
+        text: scaled.text,
+        ingredientMapping: {
+          ...step.ingredientMapping,
+          servingAmounts: step.ingredientMapping.servingAmounts.map(
+            (amount) => ({
+              ...amount,
+              start: scaled.offset(amount.start),
+              end: scaled.offset(amount.end),
+              quantity: amount.quantity * factor,
+            }),
+          ),
+          references: step.ingredientMapping.references.map((reference) => ({
+            ...reference,
+            start: scaled.offset(reference.start),
+            end: scaled.offset(reference.end),
+          })),
+        },
+      };
+    }),
+    notes: recipe.notes?.map((note) =>
+      factor === 1
+        ? note
+        : {
+            ...note,
+            text: scaledText(note.text, support.get(`note:${note.id}`), factor)
+              .text,
+          },
+    ),
   };
 }
 

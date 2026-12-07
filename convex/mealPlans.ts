@@ -8,6 +8,7 @@ import {
   addDaysToPlanDate,
   GUEST_DRAFT_SCHEMA_VERSION,
   isPlanDate,
+  isServings,
   isPlanDays,
   planDatesRemovedByShortening,
 } from "../src/lib/domain/guest-draft";
@@ -1074,5 +1075,64 @@ export const removeMeal = mutation({
     });
     await syncShoppingListForPlan(ctx, ownerId, active.mealPlan._id);
     return { status: "removed" } as const;
+  },
+});
+
+/** One dated occurrence, never the recipe yield or the household default. */
+export const setMealServings = mutation({
+  args: {
+    ...spaceArgs,
+    mealPlanId: v.id("mealPlans"),
+    expectedUpdatedAt: v.number(),
+    date: v.string(),
+    servingsOverride: v.union(v.number(), v.null()),
+  },
+  returns: v.union(
+    v.object({
+      status: v.literal("updated"),
+      updatedAt: v.number(),
+      previousOverride: v.union(v.number(), v.null()),
+    }),
+    v.object({ status: v.literal("plan_changed") }),
+    v.object({ status: v.literal("no_active_plan") }),
+    v.object({ status: v.literal("plan_unavailable") }),
+  ),
+  handler: async (ctx, args) => {
+    const ownerId = await requireSpace(ctx, args.householdId);
+    if (args.servingsOverride !== null && !isServings(args.servingsOverride)) {
+      throwInvalidPlan(
+        "Meal servings must be a whole number between 1 and 20.",
+      );
+    }
+    const active = await resolveExpectedActivePlan(ctx, ownerId, args);
+    if (active.status !== "ready") return active;
+    const slots = await getPlanSlots(ctx, active.mealPlan._id);
+    const matches = slots.filter((slot) => slot.date === args.date);
+    const slot = matches[0];
+    if (
+      matches.length !== 1 ||
+      !slot ||
+      slot.ownerId !== ownerId ||
+      slot.status !== "planned"
+    )
+      return { status: "plan_unavailable" } as const;
+    const recipe = await ctx.db.get(slot.recipeId);
+    if (!recipe || recipe.ownerId !== ownerId)
+      return { status: "plan_unavailable" } as const;
+    const previousOverride = slot.servingsOverride ?? null;
+    if (previousOverride === args.servingsOverride)
+      return {
+        status: "updated",
+        updatedAt: active.mealPlan.updatedAt,
+        previousOverride,
+      } as const;
+    const updatedAt = nextMealPlanUpdatedAt(active.mealPlan);
+    await ctx.db.patch(slot._id, {
+      servingsOverride: args.servingsOverride ?? undefined,
+      updatedAt,
+    });
+    await ctx.db.patch(active.mealPlan._id, { updatedAt });
+    await syncShoppingListForPlan(ctx, ownerId, active.mealPlan._id);
+    return { status: "updated", updatedAt, previousOverride } as const;
   },
 });

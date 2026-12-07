@@ -56,20 +56,25 @@ test("affirmative preparation notes disambiguate qualified references", () => {
   ]);
 });
 
-for (const text of [
-  "Add a teaspoon of oil.",
-  "Add five tbsp oil.",
-  "Add one and a half tbsp oil.",
-  "Add a 400 g tin of tomatoes.",
-  "Add 450 ml water, then stir in rice.",
-]) {
-  test(`fixed amount guard covers ${text}`, () => {
+for (const [text, scaled] of [
+  ["Add a teaspoon of oil.", "Add 2 teaspoon of oil."],
+  ["Add five tbsp oil.", "Add 10 tbsp oil."],
+  ["Add one and a half tbsp oil.", null],
+  ["Add a 400 g tin of tomatoes.", null],
+  [
+    "Add 450 ml water, then stir in rice.",
+    "Add 900 ml water, then stir in rice.",
+  ],
+] as const) {
+  test(`prepared amount handling covers ${text}`, () => {
     const result = mapped(text, [
       line("oil", "olive oil"),
       line("tomato", "tomatoes"),
       line("rice", "jasmine rice"),
     ]);
-    expect(recipeServingModel(result, 4).canScale).toBe(false);
+    const model = recipeServingModel(result, 4);
+    expect(model.canScale).toBe(scaled !== null);
+    expect(model.steps?.[0].text).toBe(scaled ?? text);
   });
 }
 
@@ -89,12 +94,13 @@ test("equipment capacities and relative portions do not block safe serving chang
   }
 });
 
-test("reference caps cannot discard the fixed-quantity guard", () => {
+test("reference caps cannot discard prepared amount scaling", () => {
   const input = mapped("Add oil. ".repeat(40) + "Add 1 tbsp oil.");
   expect(
     input.steps[0]!.ingredientMapping!.references.length,
   ).toBeLessThanOrEqual(32);
-  expect(recipeServingModel(input, 4).canScale).toBe(false);
+  expect(recipeServingModel(input, 4).canScale).toBe(true);
+  expect(recipeServingModel(input, 4).steps?.[0].text).toContain("2 tbsp oil");
   input.steps = Array.from({ length: 12 }, (_, index) => ({
     id: `step-${index}`,
     text: index === 11 ? "Add 1 onion." : "Add oil. ".repeat(32),
@@ -102,7 +108,10 @@ test("reference caps cannot discard the fixed-quantity guard", () => {
   input.ingredients.push(line("onion", "onion"));
   const bounded = enrichStepIngredients(input);
   expect(bounded.steps.at(-1)!.ingredientMapping!.references).toEqual([]);
-  expect(recipeServingModel(bounded, 4).canScale).toBe(false);
+  expect(recipeServingModel(bounded, 4).canScale).toBe(true);
+  expect(recipeServingModel(bounded, 4).steps?.at(-1)?.text).toBe(
+    "Add 2 onion.",
+  );
 });
 
 test("optional quantities retain optionality independently of amount usage", () => {
@@ -180,7 +189,13 @@ test("referenced note amounts survive enrichment and invalidate after note edits
   ];
   input.steps[0]!.noteRefs = ["water"];
   const referenced = enrichStepIngredients(input);
-  expect(recipeServingModel(referenced, 4).canScale).toBe(false);
+  expect(recipeServingModel(referenced, 4).canScale).toBe(true);
+  expect(recipeServingModel(referenced, 4).notes?.[0].text).toBe(
+    "Use 900 ml water.",
+  );
+  expect(recipeServingModel(referenced, 4).notes?.[1].text).toBe(
+    "Another dish uses 100 g flour.",
+  );
   referenced.notes![0]!.text = "Use water as needed.";
   expect(hasCurrentIngredientMappings(referenced)).toBe(false);
   expect(
@@ -223,14 +238,20 @@ test("explicit amounts in ingredient notes use the same serving policy", () => {
       "divided: 1 tbsp for the sauce and 1 tbsp for the garnish",
     ),
   ]);
-  expect(recipeServingModel(input, 4).canScale).toBe(false);
+  expect(recipeServingModel(input, 4).canScale).toBe(true);
+  expect(recipeServingModel(input, 4).ingredients[0].note).toBe(
+    "divided: 2 tbsp for the sauce and 2 tbsp for the garnish",
+  );
   const other = mapped("Add the oil.");
   other.notes = [{ id: "split", text: "Use 1 tbsp for each component." }];
   other.ingredients[0]!.noteRefs = ["split"];
   expect(hasCurrentIngredientMappings(other)).toBe(false);
   expect(recipeServingModel(enrichStepIngredients(other), 4).canScale).toBe(
-    false,
+    true,
   );
+  expect(
+    recipeServingModel(enrichStepIngredients(other), 4).notes?.[0].text,
+  ).toBe("Use 2 tbsp for each component.");
 });
 
 test("process increments and portion sizes are not fixed recipe totals", () => {
@@ -251,12 +272,14 @@ test("process increments and portion sizes are not fixed recipe totals", () => {
   }
   expect(
     recipeServingModel(mapped("Add 1 tbsp oil, then stir."), 4).canScale,
-  ).toBe(false);
+  ).toBe(true);
   for (const text of [
     "Add 1 tbsp oil and toss each piece.",
     "Add 1 tbsp each of oil and butter.",
   ])
-    expect(recipeServingModel(mapped(text), 4).canScale).toBe(false);
+    expect(recipeServingModel(mapped(text), 4).steps?.[0].text).toBe(
+      text.replace("1 tbsp", "2 tbsp"),
+    );
 });
 
 test("literal names support apostrophes, Unicode hyphens and long authored phrases", () => {

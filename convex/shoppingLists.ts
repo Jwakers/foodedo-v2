@@ -1,3 +1,4 @@
+import { defaultPlanServings } from "./lib/mealPlans/model";
 import {
   planIngredientKey,
   type PlanIngredient,
@@ -182,7 +183,7 @@ export const getCurrent = query({
               ctx,
               item,
               mealSlots,
-              mealPlan.servings ?? 2,
+              mealPlan.servings ?? defaultPlanServings,
               mealPlan.ingredientsToUse,
             ),
           ),
@@ -307,7 +308,7 @@ export const getById = query({
             ctx,
             item,
             mealSlots,
-            mealPlan.servings ?? 2,
+            mealPlan.servings ?? defaultPlanServings,
             mealPlan.ingredientsToUse,
           ),
         ),
@@ -562,7 +563,13 @@ async function shoppingItemView(
     (await reconstructLegacySources(ctx, item, mealSlots, requestedServings))
   ).map((source) => ({
     ...source,
-    requestedServings: source.requestedServings ?? requestedServings,
+    requestedServings:
+      source.requestedServings ??
+      mealSlots.find(
+        (slot) =>
+          slot.date === source.date && slot.recipeId === source.recipeId,
+      )?.servingsOverride ??
+      requestedServings,
   }));
   return {
     _id: item._id,
@@ -635,7 +642,7 @@ async function reconstructLegacySources(
     if (recipe.ownerId !== item.ownerId) continue;
     const model = recipeServingModel(
       withStepIngredientMappings(recipe),
-      requestedServings,
+      mealSlot.servingsOverride ?? requestedServings,
     );
     for (const ingredient of model.ingredients) {
       if (normaliseIngredientName(ingredient.name) !== itemName) continue;
@@ -643,7 +650,7 @@ async function reconstructLegacySources(
       sources.push({
         recipeId: recipe._id,
         recipeTitle: recipe.title,
-        requestedServings,
+        requestedServings: mealSlot.servingsOverride ?? requestedServings,
         date: mealSlot.date,
         amount: normaliseImportedDisplayAmount(ingredient) ?? "",
       });

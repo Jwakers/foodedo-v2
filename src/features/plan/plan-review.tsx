@@ -27,6 +27,7 @@ export function PlanReview({
     startPlan,
     tryAnotherWeek,
     removeMeal,
+    setMealServings,
     replaceMeal,
     chooseMeal,
     addDay,
@@ -87,6 +88,8 @@ export function PlanReview({
       mode={mode}
       summary={state.summary}
       rows={state.rows}
+      defaultServings={state.draft.servings}
+      onSetMealServings={setMealServings}
       ingredientsToUse={state.draft.ingredientsToUse}
       onEditIngredients={() => {
         setPendingPrePlanSetup({

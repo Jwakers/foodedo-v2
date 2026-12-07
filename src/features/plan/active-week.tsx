@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/react";
 import { rememberPlanVisit } from "@/lib/analytics";
 
@@ -18,6 +18,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { ActivePlanAdjustDrawer } from "@/features/plan/active-plan-adjust-drawer";
 import { PlanPackGuidance } from "@/features/plan/plan-pack-guidance";
+import { createServingSaveQueue } from "./serving-save-queue";
 import { PlanMealRow } from "@/features/plan/plan-meal-row";
 import type { RecipePreviewTarget } from "@/features/recipes/recipe-preview-stack";
 import { PlanIngredientReuse } from "@/features/plan/plan-ingredient-reuse";
@@ -84,6 +85,22 @@ export function ActiveWeek({
   }, [plan._id, userId]);
   const { isHousehold, household, spaceArgs } = useHouseholdSpace();
   const catalogue = useCurrentCatalogue();
+  const [servingsEditor, setServingsEditor] = useState<string | null>(null);
+  const [savingServings, setSavingServings] = useState(false);
+  const [queueServingSave] = useState(createServingSaveQueue);
+  const setMealServings = useMutation(api.mealPlans.setMealServings);
+  const servingRevision = useRef({
+    planId: plan._id,
+    updatedAt: plan.updatedAt,
+  });
+  useEffect(() => {
+    if (
+      servingRevision.current.planId !== plan._id ||
+      plan.updatedAt > servingRevision.current.updatedAt
+    ) {
+      servingRevision.current = { planId: plan._id, updatedAt: plan.updatedAt };
+    }
+  }, [plan._id, plan.updatedAt]);
   const putMeal = useMutation(api.mealPlans.planMeal);
   const removeMeal = useMutation(api.mealPlans.removeMeal);
   const swapMeal = useMutation(api.mealPlans.swapMeal);
@@ -193,21 +210,21 @@ export function ActiveWeek({
     mealsByReference,
     mealsById,
   });
-  const hasPendingAction = isReplanning || isStartingNextPlan;
+  const hasPendingAction = isReplanning || isStartingNextPlan || savingServings;
   const recipePreviewByDate = new Map<string, RecipePreviewTarget>(
     plan.mealSlots.flatMap((slot) => {
       const target: RecipePreviewTarget | null = slot.recipeId
         ? {
             type: "personal",
             recipeId: slot.recipeId,
-            requestedServings: plan.servings,
+            requestedServings: slot.servingsOverride ?? plan.servings,
           }
         : slot.catalogueMealId && slot.catalogueVersion != null
           ? {
               type: "catalogue",
               catalogueMealId: slot.catalogueMealId,
               catalogueVersion: slot.catalogueVersion,
-              requestedServings: plan.servings,
+              requestedServings: slot.servingsOverride ?? plan.servings,
             }
           : null;
       return target ? [[slot.date, target] as const] : [];
@@ -269,6 +286,10 @@ export function ActiveWeek({
         }
       />
 
+      <p className="mt-2 text-13 text-graphite">
+        Default: {plan.servings} servings per meal
+      </p>
+
       {!household ? (
         <ButtonLink
           href="/household"
@@ -315,8 +336,84 @@ export function ActiveWeek({
           {rows.map((row) => (
             <li key={row.date}>
               <PlanMealRow
-                key={`${row.date}:${plan.updatedAt}`}
+                key={`${plan._id}:${row.date}`}
                 row={row}
+                defaultServings={plan.servings}
+                servingsOpen={servingsEditor === `${plan._id}:${row.date}`}
+                onServingsOpenChange={(open) =>
+                  setServingsEditor(open ? `${plan._id}:${row.date}` : null)
+                }
+                servingsDisabled={
+                  isReplanning ||
+                  isStartingNextPlan ||
+                  (savingServings &&
+                    servingsEditor !== `${plan._id}:${row.date}`) ||
+                  plan.mealSlots.find((slot) => slot.date === row.date)
+                    ?.status !== "planned"
+                }
+                onSetMealServings={async (date, servingsOverride) => {
+                  await queueServingSave(async () => {
+                    setSavingServings(true);
+                    try {
+                      const result = await setMealServings({
+                        ...spaceArgs,
+                        mealPlanId: plan._id as Id<"mealPlans">,
+                        expectedUpdatedAt:
+                          servingRevision.current.planId === plan._id
+                            ? servingRevision.current.updatedAt
+                            : plan.updatedAt,
+                        date,
+                        servingsOverride,
+                      });
+                      if (result.status !== "updated")
+                        throw new Error(
+                          "This week changed. Review the latest week.",
+                        );
+                      servingRevision.current = {
+                        planId: plan._id,
+                        updatedAt: result.updatedAt,
+                      };
+                      toast.success(
+                        servingsOverride === null
+                          ? `Meal follows the plan default · ${plan.servings} servings`
+                          : `Meal updated to ${servingsOverride} servings`,
+                        {
+                          action: {
+                            label: "Undo",
+                            onClick: () => {
+                              void queueServingSave(async () => {
+                                const undo = await setMealServings({
+                                  ...spaceArgs,
+                                  mealPlanId: plan._id as Id<"mealPlans">,
+                                  expectedUpdatedAt: result.updatedAt,
+                                  date,
+                                  servingsOverride: result.previousOverride,
+                                });
+                                if (undo.status !== "updated") {
+                                  toast.error(
+                                    "This week changed. Review the latest week before undoing.",
+                                  );
+                                } else {
+                                  servingRevision.current = {
+                                    planId: plan._id,
+                                    updatedAt: undo.updatedAt,
+                                  };
+                                  toast.success("Previous servings restored.");
+                                }
+                              }).catch(() =>
+                                toast.error(
+                                  "Foodedo couldn’t restore those servings. Please try again.",
+                                ),
+                              );
+                            },
+                          },
+                        },
+                      );
+                    } finally {
+                      setSavingServings(false);
+                    }
+                  });
+                }}
                 readOnly={isArchived}
                 onRemoveMeal={
                   plan.mealSlots.length > 1

@@ -1,3 +1,4 @@
+import { defaultPlanServings } from "./mealPlans/model";
 import { planIngredientKey } from "../../src/lib/domain/ingredient-helpers";
 import { internal } from "../_generated/api";
 import {
@@ -125,7 +126,8 @@ export async function syncShoppingListForPlan(
     recipes.push({
       recipeId: recipe._id,
       title: recipe.title,
-      requestedServings: mealPlan.servings ?? 2,
+      requestedServings:
+        mealSlot.servingsOverride ?? mealPlan.servings ?? defaultPlanServings,
       date: mealSlot.date,
       ingredients: recipeServingModel(
         {
@@ -135,7 +137,7 @@ export async function syncShoppingListForPlan(
             shoppingCategory: ingredient.shoppingCategory ?? "other",
           })),
         },
-        mealPlan.servings ?? 2,
+        mealSlot.servingsOverride ?? mealPlan.servings ?? defaultPlanServings,
       ).ingredients,
     });
   }

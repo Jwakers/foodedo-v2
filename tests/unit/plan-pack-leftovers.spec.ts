@@ -131,3 +131,46 @@ test("skips exact packs, already-owned proteins and uncertain forms or quantitie
     ),
   ).toEqual([]);
 });
+
+test("serving edits recalculate fractional gram totals before rounding the pack estimate", () => {
+  const meal = recipe(line("beef mince", "750"));
+  expect(planPackLeftovers([{ ...meal, requestedServings: 5 }])).toEqual([]);
+  expect(
+    planPackLeftovers([{ ...meal, requestedServings: 6 }])[0],
+  ).toMatchObject({ requiredGrams: 1125, spareGrams: 375, packs: 3 });
+  expect(planPackLeftovers([{ ...meal, requestedServings: 7 }])).toEqual([]);
+});
+
+for (const [required, shown] of [
+  [424, true],
+  [425, true],
+  [426, false],
+  [938, false],
+  [1274, true],
+  [1275, true],
+  [1276, false],
+  [1300, false],
+] as const) {
+  test(`flags ${required}g only when spare is at least 15% of all purchased packs`, () => {
+    const result = planPackLeftovers([
+      recipe(line("beef mince", String(required))),
+    ]);
+    expect(result.length).toBe(shown ? 1 : 0);
+    if (shown) expect(result[0].requiredGrams).toBe(required);
+  });
+}
+
+test("evaluates the surplus after combining all uses of the same protein", () => {
+  expect(
+    planPackLeftovers([
+      recipe(line("beef mince", "400")),
+      recipe(line("minced beef", "538")),
+    ]),
+  ).toEqual([]);
+  expect(
+    planPackLeftovers([
+      recipe(line("beef mince", "400")),
+      recipe(line("minced beef", "450")),
+    ])[0],
+  ).toMatchObject({ requiredGrams: 850, spareGrams: 150, packs: 2 });
+});

@@ -69,10 +69,16 @@ export function CookModePage({
     useCookSession(context);
   const [timerMenuId, setTimerMenuId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const ingredients = useMemo(
-    () => recipeServingModel(meal, session.servings).ingredients,
+  const servingModel = useMemo(
+    () => recipeServingModel(meal, session.servings),
     [meal, session.servings],
   );
+  const ingredients = servingModel.ingredients;
+  const displayMeal = {
+    ...meal,
+    steps: servingModel.steps ?? meal.steps,
+    notes: servingModel.notes,
+  };
   const hasRunningTimer = session.timers.some(
     (timer) =>
       timer.startedAt !== null && remainingTimerSeconds(timer, now) > 0,
@@ -162,7 +168,7 @@ export function CookModePage({
   if (session.phase.name === "preparation") {
     return (
       <PreparationScreen
-        meal={meal}
+        meal={displayMeal}
         servingNotice={minimumServingsNotice(
           meal,
           planServings ?? servings,
@@ -182,7 +188,7 @@ export function CookModePage({
   if (session.phase.name === "complete") {
     return (
       <CompleteScreen
-        meal={meal}
+        meal={displayMeal}
         onRecipe={() =>
           router.push(
             personalRecipeId
@@ -209,7 +215,7 @@ export function CookModePage({
   if (session.phase.name === "ingredients") {
     return (
       <IngredientsScreen
-        meal={meal}
+        meal={displayMeal}
         ingredients={ingredients}
         session={session}
         persistenceAvailable={persistenceAvailable}
@@ -224,7 +230,7 @@ export function CookModePage({
   return (
     <StepScreen
       ingredients={ingredients}
-      meal={meal}
+      meal={displayMeal}
       session={stepSession}
       persistenceAvailable={persistenceAvailable}
       onExit={exit}

@@ -14,6 +14,8 @@ import {
   hasExplicitIngredientAmountBefore,
   hasIngredientAmountBefore,
   hasFixedIngredientAmounts,
+  servingTextAmounts,
+  instructionServingAmount,
 } from "./step-ingredient-amounts";
 import {
   excludedIngredient,
@@ -32,7 +34,7 @@ type MappingRecipe = {
 };
 
 // Increment when matching/usage rules change, independently of the wire format.
-const mappingRuleRevision = 4;
+const mappingRuleRevision = 6;
 
 function key(text: string) {
   return tokens(text)
@@ -292,7 +294,11 @@ function mapStep(
   signature: string,
   referencedNotes: string[],
   fixedIngredientNotes: boolean,
+  unscalableNotes: boolean,
 ): StepIngredientMapping {
+  const preparedAmounts = servingTextAmounts(step.text);
+  let hasUnscalableAmounts = unscalableNotes || !preparedAmounts.complete;
+  const servingAmounts = [...preparedAmounts.amounts];
   const words = tokens(step.text);
   const references: StepIngredientReference[] = [];
   let truncated = false;
@@ -387,6 +393,21 @@ function mapStep(
     );
     const amountExpression = hasIngredientAmountBefore(sentence.before);
     hasFixedAmounts ||= instructionAmount;
+    if (instructionAmount) {
+      const span = instructionServingAmount(sentence.before);
+      if (span) {
+        const offset = start - sentence.before.length;
+        const absolute = {
+          ...span,
+          start: span.start + offset,
+          end: span.end + offset,
+        };
+        if (!servingAmounts.some((amount) => amount.start === absolute.start)) {
+          if (servingAmounts.length < 64) servingAmounts.push(absolute);
+          else hasUnscalableAmounts = true;
+        }
+      } else hasUnscalableAmounts = true;
+    }
     // Compare each candidate separately. Positive preparation evidence can
     // resolve an otherwise generic name; a negative note cannot endorse it.
     const compatible = lines.filter((line) =>
@@ -458,6 +479,8 @@ function mapStep(
     inputSignature: `${signature}:${step.id}`,
     origin: "deterministic",
     hasFixedAmounts,
+    hasUnscalableAmounts,
+    servingAmounts: servingAmounts.sort((a, b) => a.start - b.start),
     status:
       truncated ||
       unresolvedComponent ||
@@ -484,25 +507,71 @@ export function enrichStepIngredients<T extends MappingRecipe>(recipe: T): T {
         hasFixedIngredientAmounts(notes.get(id) ?? ""),
       ),
   );
-  const mappedSteps = recipe.steps.map((step) => ({
+  const usedNoteIds = new Set([
+    ...recipe.steps.flatMap((step) => step.noteRefs ?? []),
+    ...recipe.ingredients.flatMap((line) => line.noteRefs ?? []),
+  ]);
+  const supporting = [
+    ...(recipe.notes ?? [])
+      .filter((note) => usedNoteIds.has(note.id))
+      .map((note) => ({
+        kind: "note" as const,
+        id: note.id,
+        ...servingTextAmounts(note.text),
+      })),
+    ...recipe.ingredients.map((line) => ({
+      kind: "ingredient_note" as const,
+      id: line.id,
+      ...servingTextAmounts(line.note ?? ""),
+    })),
+  ];
+  const mappedSteps = recipe.steps.map((step, stepIndex) => ({
     ...step,
-    ingredientMapping: mapStep(
-      candidates,
-      step,
-      signature,
-      (step.noteRefs ?? []).flatMap((id) =>
-        notes.has(id) ? [notes.get(id)!] : [],
+    ingredientMapping: {
+      ...mapStep(
+        candidates,
+        step,
+        signature,
+        (step.noteRefs ?? []).flatMap((id) =>
+          notes.has(id) ? [notes.get(id)!] : [],
+        ),
+        fixedIngredientNotes,
+        supporting.some((entry) => !entry.complete),
       ),
-      fixedIngredientNotes,
-    ),
+      ...(stepIndex === 0
+        ? {
+            supportingAmounts: supporting
+              .filter((entry) => entry.amounts.length)
+              .map(({ kind, id, amounts }) => ({ kind, id, amounts })),
+          }
+        : {}),
+    },
   }));
+  let amountBudget = maximumRecipeReferences;
   let budget = maximumRecipeReferences;
   let truncated = false;
   const boundedSteps = mappedSteps.map((step) => {
-    const mapping = step.ingredientMapping;
+    let mapping = step.ingredientMapping;
+    const amountCount =
+      (mapping.servingAmounts?.length ?? 0) +
+      (mapping.supportingAmounts?.reduce(
+        (sum, entry) => sum + entry.amounts.length,
+        0,
+      ) ?? 0);
+    if (amountCount > amountBudget)
+      mapping = {
+        ...mapping,
+        hasUnscalableAmounts: true,
+        servingAmounts: [],
+        supportingAmounts: [],
+      };
+    else amountBudget -= amountCount;
     const count = Math.min(mapping.references.length, budget);
     budget -= count;
-    if (count === mapping.references.length) return step;
+    if (count === mapping.references.length)
+      return mapping === step.ingredientMapping
+        ? step
+        : { ...step, ingredientMapping: mapping };
     truncated = true;
     return {
       ...step,
@@ -550,6 +619,8 @@ export function hasCurrentIngredientMappings(recipe: MappingRecipe) {
     return (
       validStepIngredientReferences(mapping, step.text, ids) &&
       typeof mapping.hasFixedAmounts === "boolean" &&
+      typeof mapping.hasUnscalableAmounts === "boolean" &&
+      Array.isArray(mapping.servingAmounts) &&
       mapping.inputSignature === `${signature}:${step.id}` &&
       referenceCount <= maximumRecipeReferences &&
       (mapping.hasFixedAmounts ||

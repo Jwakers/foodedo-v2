@@ -1,9 +1,11 @@
+import prawns from "../../fixtures/prawn-serving-regression.json";
+import { prepareRecipeContent } from "../../../src/lib/domain/recipes";
 import { createRoot } from "react-dom/client";
 import { RecipeDetailContent } from "../../../src/features/recipes/recipe-detail-content";
 import { CookModePage } from "../../../src/features/cook/cook-mode-page";
 import { usePathname, useSearchParams } from "../household/navigation";
 import type { CatalogueMeal } from "../../../src/lib/domain/recipes";
-const meal: CatalogueMeal = {
+const baseMeal: CatalogueMeal = {
   id: "lasagne",
   slug: "lasagne",
   version: 1,
@@ -28,6 +30,12 @@ function Fixture() {
   const pathname = usePathname();
   const params = useSearchParams();
   const servings = Number(params.get("servings") ?? 2);
+  const meal: CatalogueMeal = params.has("prawns")
+    ? {
+        ...(prawns as CatalogueMeal),
+        ...prepareRecipeContent(prawns as CatalogueMeal),
+      }
+    : baseMeal;
   return pathname.includes("/cook") ? (
     <CookModePage meal={meal} catalogueVersion={1} servings={servings} />
   ) : (
@@ -35,7 +43,7 @@ function Fixture() {
       meal={meal}
       presentation="page"
       initialServings={servings}
-      planServings={2}
+      planServings={params.has("prawns") ? 6 : 2}
       personalRecipeId="fixture-recipe"
       householdSnapshot
     />

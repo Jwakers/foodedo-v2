@@ -1,5 +1,7 @@
 "use client";
 
+import { createServingSaveQueue } from "./serving-save-queue";
+import { toast } from "sonner";
 import { ingredientKeysForMeal } from "@/lib/domain/ingredient-helpers";
 import { reuseIngredientKeys } from "@/lib/domain/ingredient-reuse";
 
@@ -12,7 +14,7 @@ import { useHouseholdSpace } from "@/features/household/household-context";
 import { fallbackPrePlanSetup, usePrePlanSetup } from "./use-pre-plan-setup";
 import type { MealPreferenceSignals } from "@/lib/domain/meal-selection-signals";
 import { createIndexedDbGuestDraftStore } from "@/lib/platform/guest-draft-store";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   chooseGuestPlanMealForDate,
@@ -21,6 +23,7 @@ import {
   loadGuestPlanDraftForReview,
   readStoredGuestPlanDraftMealReferences,
   removeGuestPlanMeal,
+  updateGuestMealServings,
   replaceGuestPlanMeal,
   shuffleCurrentGuestPlanDraft,
   type GuestCatalogueContract,
@@ -134,6 +137,15 @@ async function readDraftState(
 }
 
 export function useGuestPlanDraft() {
+  const { spaceKey } = useHouseholdSpace();
+  const servingStore = useMemo(
+    () =>
+      createIndexedDbGuestDraftStore(
+        spaceKey === "guest" ? "current" : spaceKey,
+      ),
+    [spaceKey],
+  );
+  const [queueServingSave] = useState(createServingSaveQueue);
   const { catalogue: selectedCatalogue, refreshStoredReferences } =
     useGuestDraftCatalogue();
   const catalogue = useMemo(
@@ -184,6 +196,55 @@ export function useGuestPlanDraft() {
     setState(toReadyState(draft, mealsByReference));
     return draft;
   }, [catalogue, mealsByReference, refreshStoredReferences]);
+
+  const servingDraft = useRef<GuestDraft | null>(null);
+  useEffect(() => {
+    if (state.status === "ready") servingDraft.current = state.draft;
+  }, [state]);
+  const setMealServings = useCallback(
+    async (date: string, servingsOverride: number | null) => {
+      if (catalogue === null || state.status !== "ready")
+        throw new Error("The plan is unavailable.");
+      await queueServingSave(async () => {
+        const currentDraft = servingDraft.current ?? state.draft;
+        const previous =
+          currentDraft.mealChoices.find((choice) => choice.date === date)
+            ?.servingsOverride ?? null;
+        const draft = await updateGuestMealServings({
+          catalogue,
+          date,
+          servingsOverride,
+          expectedDraft: currentDraft,
+          store: servingStore,
+        });
+        servingDraft.current = draft;
+        setState(toReadyState(draft, mealsByReference));
+        toast.success("Meal servings updated.", {
+          action: {
+            label: "Undo",
+            onClick: () => {
+              void queueServingSave(async () => {
+                const restored = await updateGuestMealServings({
+                  catalogue,
+                  date,
+                  servingsOverride: previous,
+                  expectedDraft: draft,
+                  store: servingStore,
+                });
+                servingDraft.current = restored;
+                setState(toReadyState(restored, mealsByReference));
+              }).catch(() =>
+                toast.error(
+                  "This draft changed. Review the latest week before undoing.",
+                ),
+              );
+            },
+          },
+        });
+      });
+    },
+    [catalogue, mealsByReference, state, servingStore, queueServingSave],
+  );
 
   const removeMeal = useCallback(
     async (date: string) => {
@@ -236,6 +297,7 @@ export function useGuestPlanDraft() {
     startPlan,
     tryAnotherWeek,
     removeMeal,
+    setMealServings,
     replaceMeal,
     chooseMeal,
     addDay,

@@ -26,6 +26,7 @@ const claimKeyPattern = /^[A-Za-z0-9_-]+$/;
 const planDatePattern = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export type GuestMealChoice = {
+  servingsOverride?: number;
   date: string;
   catalogueMealId: string | null;
   catalogueVersion: number | null;
@@ -167,7 +168,7 @@ export function applyGuestPlanEmptySlots(
   const emptySlots = requireEmptySlotIndexes(emptySlotIndexes, draft.planDays);
   const mealChoices = draft.mealChoices.map((choice, index) =>
     emptySlots.has(index)
-      ? { ...choice, catalogueMealId: null, catalogueVersion: null }
+      ? { date: choice.date, catalogueMealId: null, catalogueVersion: null }
       : choice,
   );
 
@@ -290,6 +291,9 @@ export function rebaseGuestPlanStartDate(
       date: addDaysToPlanDate(planStartDate, index),
       catalogueMealId: choice.catalogueMealId,
       catalogueVersion: choice.catalogueVersion,
+      ...(choice.servingsOverride === undefined
+        ? {}
+        : { servingsOverride: choice.servingsOverride }),
     })),
     ...(draft.reviewSource ? { reviewSource: draft.reviewSource } : {}),
     createdAt: draft.createdAt,
@@ -514,6 +518,31 @@ export function chooseGuestPlanMeal(
   return editableDraft(draft, mealChoices, now);
 }
 
+/** Sets only one occurrence; null restores inheritance from the plan default. */
+export function setGuestMealServings(
+  draft: GuestDraft,
+  date: string,
+  servingsOverride: number | null,
+  now: number,
+): GuestDraft {
+  requireTimestamp(now, "Update time");
+  if (servingsOverride !== null) requireServings(servingsOverride);
+  const choice = draft.mealChoices.find((choice) => choice.date === date);
+  if (!choice || choice.catalogueMealId === null)
+    throw new Error("That day has no meal to adjust.");
+  if ((choice.servingsOverride ?? null) === servingsOverride) return draft;
+  return editableDraft(
+    draft,
+    draft.mealChoices.map((choice) => {
+      if (choice.date !== date) return choice;
+      const rest = { ...choice };
+      delete rest.servingsOverride;
+      return servingsOverride === null ? rest : { ...rest, servingsOverride };
+    }),
+    now,
+  );
+}
+
 /** Sets or replaces one day with a chosen catalogue meal. Clears acceptance/claim. */
 export function setGuestPlanMeal(
   draft: GuestDraft,
@@ -697,6 +726,7 @@ export function guestDraftMatchesSavedPlan(
   mealChoices: ReadonlyArray<{
     date: string;
     catalogueMealId: string | null;
+    servingsOverride?: number;
   }>,
 ) {
   if (draft.mealChoices.length !== mealChoices.length) return false;
@@ -706,7 +736,8 @@ export function guestDraftMatchesSavedPlan(
     return (
       savedChoice !== undefined &&
       choice.date === savedChoice.date &&
-      choice.catalogueMealId === savedChoice.catalogueMealId
+      choice.catalogueMealId === savedChoice.catalogueMealId &&
+      choice.servingsOverride === savedChoice.servingsOverride
     );
   });
 }
@@ -786,7 +817,7 @@ function requirePlanDays(value: unknown): asserts value is PlanDays {
   }
 }
 
-function isServings(value: unknown): value is number {
+export function isServings(value: unknown): value is number {
   return (
     Number.isInteger(value) &&
     Number(value) >= MINIMUM_PLAN_SERVINGS &&
@@ -853,7 +884,13 @@ function readMealChoices(
       return null;
     }
 
+    if (
+      choice.servingsOverride !== undefined &&
+      !isServings(choice.servingsOverride)
+    )
+      return null;
     if (choice.catalogueMealId === null) {
+      if (choice.servingsOverride !== undefined) return null;
       if (
         choice.catalogueVersion !== null &&
         choice.catalogueVersion !== undefined
@@ -889,6 +926,9 @@ function readMealChoices(
       date: choice.date,
       catalogueMealId: choice.catalogueMealId,
       catalogueVersion,
+      ...(choice.servingsOverride === undefined
+        ? {}
+        : { servingsOverride: choice.servingsOverride }),
     });
   }
   return choices;

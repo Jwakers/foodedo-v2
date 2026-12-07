@@ -376,6 +376,7 @@ export default defineSchema({
     .index("by_owner_and_updated_at", ["ownerId", "updatedAt"])
     .index("by_actor", ["actorId"]),
   mealSlots: defineTable({
+    servingsOverride: v.optional(v.number()),
     mealPlanId: v.id("mealPlans"),
     ownerId: spaceOwner,
     date: v.string(),

@@ -1,3 +1,4 @@
+import { createServingSaveQueue } from "../../src/features/plan/serving-save-queue";
 import { expect, test } from "@playwright/test";
 import {
   beginGuestPlanDraftWithMeal,
@@ -11,6 +12,7 @@ import {
   clearClaimedGuestPlanDraft,
   guestPlanClaimMutationArgs,
   removeGuestPlanMeal,
+  updateGuestMealServings,
   readStoredGuestPlanDraft,
   replaceGuestPlanMeal,
   shuffleCurrentGuestPlanDraft,
@@ -20,6 +22,9 @@ import {
   countPlannedGuestMeals,
   createGuestDraft,
   shuffleGuestPlan,
+  readGuestDraft,
+  rebaseGuestPlanStartDate,
+  guestDraftMatchesSavedPlan,
   type GuestDraft,
 } from "../../src/lib/domain/guest-draft";
 import type {
@@ -969,4 +974,253 @@ test("selecting another revision preserves older pinned meals in the same guest 
   expect(chosen.mealChoices.map((choice) => choice.catalogueVersion)).toEqual([
     1, 2, 1,
   ]);
+});
+
+test("meal serving overrides survive storage, swaps, shuffle, dates and claims; reset restores inheritance", async () => {
+  const initial = createGuestDraft({
+    planStartDate: "2026-12-07",
+    catalogueMeals,
+    planDays: 3,
+    servings: 4,
+    now: 100,
+  });
+  const store = createMemoryStore(initial);
+  const changed = await updateGuestMealServings({
+    catalogue,
+    store,
+    date: initial.planStartDate,
+    servingsOverride: 2,
+    now: 200,
+  });
+  expect(changed.servings).toBe(4);
+  expect(changed.mealChoices.map((c) => c.servingsOverride)).toEqual([
+    2,
+    undefined,
+    undefined,
+  ]);
+  const restored = readGuestDraft(JSON.parse(JSON.stringify(changed)), {
+    catalogueMeals,
+  })!;
+  expect(restored.mealChoices[0]?.servingsOverride).toBe(2);
+  const swapped = await replaceGuestPlanMeal({
+    catalogue,
+    store,
+    date: initial.planStartDate,
+    catalogueMealId: "meal-30",
+    now: 300,
+  });
+  expect(swapped.mealChoices[0]?.servingsOverride).toBe(2);
+  expect(
+    shuffleGuestPlan(swapped, catalogueMeals, 400).mealChoices[0]
+      ?.servingsOverride,
+  ).toBe(2);
+  const rebased = rebaseGuestPlanStartDate(swapped, "2026-12-09", 500);
+  expect(rebased.mealChoices[0]).toMatchObject({
+    date: "2026-12-09",
+    servingsOverride: 2,
+  });
+  expect(guestDraftMatchesSavedPlan(changed, initial.mealChoices)).toBe(false);
+  const claimed = await acceptAndPrepareGuestPlanClaim({
+    catalogue,
+    store,
+    now: 600,
+    claimKey: "meal_servings_claim_123",
+  });
+  expect(
+    guestPlanClaimMutationArgs(claimed).mealChoices[0]?.servingsOverride,
+  ).toBe(2);
+  const reset = await updateGuestMealServings({
+    catalogue,
+    store,
+    date: initial.planStartDate,
+    servingsOverride: null,
+    now: 700,
+  });
+  expect(reset.mealChoices[0]?.servingsOverride).toBeUndefined();
+  expect(reset.acceptedAt).toBeUndefined();
+  expect(reset.claim).toBeUndefined();
+  await updateGuestMealServings({
+    catalogue,
+    store,
+    date: initial.planStartDate,
+    servingsOverride: 2,
+    now: 800,
+  });
+  const removed = await removeGuestPlanMeal({
+    catalogue,
+    store,
+    date: initial.planStartDate,
+    now: 900,
+  });
+  expect(removed.mealChoices[0]?.servingsOverride).toBeUndefined();
+  await expect(
+    updateGuestMealServings({
+      catalogue,
+      store,
+      date: initial.planStartDate,
+      servingsOverride: 2,
+      now: 1000,
+    }),
+  ).rejects.toThrow();
+});
+
+test("local meal servings reject invalid persisted values and cannot be cleared by an older claim", async () => {
+  const seed = createGuestDraft({
+    planStartDate: "2026-12-07",
+    catalogueMeals,
+    now: 100,
+  });
+  const store = createMemoryStore(seed);
+  for (const servingsOverride of [0, 21, 1.5, NaN]) {
+    await expect(
+      updateGuestMealServings({
+        catalogue,
+        store,
+        date: seed.planStartDate,
+        servingsOverride,
+        now: 200,
+      }),
+    ).rejects.toThrow();
+    expect(
+      readGuestDraft(
+        {
+          ...seed,
+          mealChoices: seed.mealChoices.map((c, i) =>
+            i === 0 ? { ...c, servingsOverride } : c,
+          ),
+        },
+        { catalogueMeals },
+      ),
+    ).toBeNull();
+  }
+  expect(await store.read()).toEqual(seed);
+  const older = await acceptAndPrepareGuestPlanClaim({
+    catalogue,
+    store,
+    now: 300,
+    claimKey: "older_servings_claim_123",
+  });
+  const changed = await updateGuestMealServings({
+    catalogue,
+    store,
+    date: seed.planStartDate,
+    servingsOverride: 2,
+    now: 400,
+  });
+  expect(
+    await clearClaimedGuestPlanDraft({
+      catalogue,
+      expectedDraft: older,
+      store,
+    }),
+  ).toBe(false);
+  expect(await store.read()).toEqual(changed);
+});
+
+test("stale local serving edits and undo cannot overwrite a newer draft", async () => {
+  const seed = createGuestDraft({
+    planStartDate: "2026-12-07",
+    catalogueMeals,
+    now: 100,
+  });
+  const store = createMemoryStore(seed);
+  const changed = await updateGuestMealServings({
+    catalogue,
+    store,
+    expectedDraft: seed,
+    date: seed.planStartDate,
+    servingsOverride: 2,
+    now: 200,
+  });
+  await expect(
+    updateGuestMealServings({
+      catalogue,
+      store,
+      expectedDraft: seed,
+      date: seed.planStartDate,
+      servingsOverride: 3,
+      now: 300,
+    }),
+  ).rejects.toThrow("draft changed");
+  expect(await store.read()).toEqual(changed);
+  const restored = await updateGuestMealServings({
+    catalogue,
+    store,
+    expectedDraft: changed,
+    date: seed.planStartDate,
+    servingsOverride: null,
+    now: 400,
+  });
+  expect(restored.mealChoices[0]?.servingsOverride).toBeUndefined();
+});
+
+test("serving saves for different meals share the latest draft revision and a failed write does not stall the queue", async () => {
+  const seed = createGuestDraft({
+    planStartDate: "2026-12-07",
+    catalogueMeals,
+    now: 100,
+  });
+  const store = createMemoryStore(seed);
+  const queue = createServingSaveQueue();
+  let current = seed;
+  let release!: () => void;
+  const paused = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const first = queue(async () => {
+    await paused;
+    current = await updateGuestMealServings({
+      catalogue,
+      store,
+      expectedDraft: current,
+      date: "2026-12-07",
+      servingsOverride: 2,
+      now: 200,
+    });
+  });
+  const second = queue(async () => {
+    current = await updateGuestMealServings({
+      catalogue,
+      store,
+      expectedDraft: current,
+      date: "2026-12-08",
+      servingsOverride: 6,
+      now: 300,
+    });
+  });
+  release();
+  await Promise.all([first, second]);
+  expect(current.mealChoices.map((choice) => choice.servingsOverride)).toEqual([
+    2,
+    6,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ]);
+  await expect(
+    queue(() =>
+      updateGuestMealServings({
+        catalogue,
+        store,
+        expectedDraft: current,
+        date: "2026-12-07",
+        servingsOverride: 21,
+      }),
+    ),
+  ).rejects.toThrow();
+  current = await queue(() =>
+    updateGuestMealServings({
+      catalogue,
+      store,
+      expectedDraft: current,
+      date: "2026-12-07",
+      servingsOverride: 3,
+      now: 400,
+    }),
+  );
+  expect(
+    ((await store.read()) as GuestDraft).mealChoices[0]?.servingsOverride,
+  ).toBe(3);
 });

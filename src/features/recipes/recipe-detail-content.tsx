@@ -92,12 +92,14 @@ export function RecipeDetailContent({
     servingSelection.recipeSlug === meal.slug
       ? servingSelection.servings
       : defaultServings;
-  const methodSteps = meal.steps;
+
   const servingModel = useMemo(
     () => recipeServingModel(meal, selectedServings),
     [meal, selectedServings],
   );
   const { ingredients, canScale: scalingSafe } = servingModel;
+  const methodSteps = servingModel.steps ?? meal.steps;
+  const displayNotes = servingModel.notes;
   const cookingServings = servingModel.cookingServings ?? selectedServings;
   const servingNotice = minimumServingsNotice(
     meal,
@@ -329,7 +331,7 @@ export function RecipeDetailContent({
         </ul>
       </section>
 
-      {meal.notes && meal.notes.length > 0 ? (
+      {displayNotes && displayNotes.length > 0 ? (
         <section
           className="px-page-inline pt-5 pb-8"
           aria-labelledby="recipe-notes-heading"
@@ -339,10 +341,10 @@ export function RecipeDetailContent({
               id="recipe-notes-heading"
               className="min-h-11 cursor-pointer py-2 font-display text-20 font-semibold text-ink"
             >
-              Recipe notes ({meal.notes.length})
+              Recipe notes ({displayNotes.length})
             </summary>
             <ol className="mt-2 flex flex-col gap-3 pb-2 text-14 leading-5.5 text-graphite">
-              {meal.notes.map((note) => (
+              {displayNotes.map((note) => (
                 <li key={note.id} id={note.id}>
                   <span className="font-semibold text-ink">
                     {formatRecipeHeading(note.label ?? "Note")}:{" "}
