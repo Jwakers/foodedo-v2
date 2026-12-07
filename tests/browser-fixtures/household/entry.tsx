@@ -19,6 +19,7 @@ import { HouseholdPage } from "../../../src/features/household/household-page";
 import { JoinHouseholdPage } from "../../../src/features/household/join-household-page";
 import { PlanThisMeal } from "../../../src/features/plan/plan-this-meal";
 import { ReplanReview } from "../../../src/features/plan/replan-review";
+import { PlanReviewReady } from "../../../src/features/plan/plan-review-ready";
 import { PlanSetupRoute } from "../../../src/features/plan/plan-setup-page";
 import { WeekPage } from "../../../src/features/plan/week-page";
 import { InviteContinuation } from "../../../src/features/household/invite-continuation";
@@ -72,6 +73,37 @@ function Screen() {
           <JoinHouseholdPage />
         ) : currentScreen === "replan" ? (
           <ReplanReview />
+        ) : currentScreen === "plan-review" ? (
+          <PlanReviewReady
+            mode="standard"
+            summary="4 servings"
+            rows={[
+              {
+                kind: "planned",
+                date: "2030-11-01",
+                requestedServings: 4,
+                durationLabel: null,
+                meal: {
+                  id: "family-meal",
+                  slug: "family-meal",
+                  title: "Family tomato pasta",
+                  version: 1,
+                  position: 0,
+                  proteinCategory: "beef",
+                },
+              },
+            ]}
+            isSaving={false}
+            isShuffling={false}
+            isAddingDay={false}
+            onSavePlan={() => {}}
+            onPrepareGuestSaveSignIn={async () => {}}
+            onTryAnotherWeek={() => {}}
+            onRemoveMeal={() => {}}
+            onReplaceMeal={() => {}}
+            onChooseMeal={() => {}}
+            onAddDay={async () => {}}
+          />
         ) : currentScreen === "planner" ? (
           <PlanThisMeal
             meal={{

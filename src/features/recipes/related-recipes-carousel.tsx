@@ -72,7 +72,7 @@ export function RelatedRecipesCarousel({
         </RecipeCarouselList>
       </RecipeCarousel>
       {process.env.NEXT_PUBLIC_CAPACITOR_BUILD !== "true" && (
-        <p className="px-page-inline pt-2 text-14 leading-6 text-graphite sm:px-8">
+        <p className="px-page-inline pt-2 pb-4 text-14 leading-6 text-graphite sm:px-8">
           Planning more than one?{" "}
           <Link
             href="/recipe-to-shopping-list"

@@ -43,6 +43,14 @@ export function useIngredientReusePlan() {
   return useContext(PlanRowsContext);
 }
 
+const PlanRecipePreviewsContext = createContext<
+  ReadonlyMap<string, RecipePreviewTarget>
+>(new Map());
+
+export function usePlanRecipePreviews() {
+  return useContext(PlanRecipePreviewsContext);
+}
+
 export function PlanIngredientReuse({
   rows,
   ingredientsToUse = emptyIngredients,
@@ -90,7 +98,9 @@ export function PlanIngredientReuse({
             onEdit={onEditIngredients}
           />
         ) : null}
-        {children}
+        <PlanRecipePreviewsContext.Provider value={previews}>
+          {children}
+        </PlanRecipePreviewsContext.Provider>
         {ingredients.length > 0 ? (
           <Drawer>
             <DrawerTrigger asChild>

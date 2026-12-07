@@ -1,5 +1,5 @@
 import { getFixtureIdentity } from "./auth";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { getFunctionName, type FunctionReference } from "convex/server";
 const listeners = new Set<() => void>();
 let revision = 0;
@@ -37,6 +37,15 @@ const meal = (shared: boolean) => ({
     },
   ],
   steps: [{ id: "s", text: "Cook dinner." }],
+});
+const packLeftoversScenario = () =>
+  new URLSearchParams(location.search).has("pack-leftovers");
+const minceLine = (quantity: string) => ({
+  id: "mince",
+  name: "beef mince",
+  shoppingCategory: "meat_and_fish",
+  quantity,
+  unit: "g",
 });
 const selectorTitles = [
   "Creamy Beef Stroganoff with Mushrooms",
@@ -109,6 +118,9 @@ const plan = (shared: boolean) => ({
           catalogueMealId: meal(shared).id,
           catalogueVersion: 1,
           catalogueMealSlug: shared ? meal(shared).slug : null,
+          ingredientNames: packLeftoversScenario()
+            ? [minceLine("750")]
+            : undefined,
           title: meal(shared).title,
           description: "A simple dinner",
           imageSrc: null,
@@ -181,6 +193,9 @@ export function useQuery(
 export function useQueries(
   queries: Record<string, { query: FunctionReference<"query">; args: unknown }>,
 ) {
+  // Convex restarts its subscription during render when the query map changes.
+  const [previousQueries, setPreviousQueries] = useState(queries);
+  if (previousQueries !== queries) setPreviousQueries(queries);
   useSyncExternalStore(subscribe, () => revision);
   return Object.fromEntries(
     Object.entries(queries).map(([key, value]) => [
@@ -193,7 +208,12 @@ export function useQueries(
 function queryResult(reference: FunctionReference<"query">, args?: unknown) {
   if (args === "skip") return undefined;
   const data = args as
-    | { householdId?: string; meals?: unknown[]; authSubject?: string }
+    | {
+        householdId?: string;
+        meals?: unknown[];
+        authSubject?: string;
+        recipeId?: string;
+      }
     | undefined;
   const shared = !!data?.householdId;
   switch (getFunctionName(reference)) {
@@ -296,6 +316,31 @@ function queryResult(reference: FunctionReference<"query">, args?: unknown) {
           },
         ];
       return [];
+    case "recipes:getMine": {
+      if (
+        data?.recipeId !== "shared-recipe" &&
+        data?.recipeId !== "private-recipe" &&
+        !(packLeftoversScenario() && data?.recipeId === "second-recipe")
+      )
+        return null;
+      const recipe = meal(data.recipeId !== "private-recipe");
+      return {
+        ...recipe,
+        _id: data.recipeId,
+        ingredients: packLeftoversScenario()
+          ? [minceLine(data.recipeId === "second-recipe" ? "250" : "750")]
+          : recipe.ingredients.map((line) => ({
+              ...line,
+              name: "fresh basil",
+            })),
+        reviewIssues: [],
+        source: {
+          type: "catalogue",
+          catalogueMealId: recipe.id,
+          catalogueVersion: recipe.version,
+        },
+      };
+    }
     case "recipes:listSavedCatalogueMeals":
       return [];
     case "catalogue:list":
@@ -311,7 +356,9 @@ function queryResult(reference: FunctionReference<"query">, args?: unknown) {
     case "catalogue:getMeals":
       return [meal(true), meal(false)];
     case "catalogue:getMeal":
-      return meal(true);
+      return packLeftoversScenario()
+        ? { ...meal(true), ingredients: [minceLine("750")] }
+        : meal(true);
     case "planningPreferences:getCurrent":
       return null;
     case "shoppingLists:getCurrent":

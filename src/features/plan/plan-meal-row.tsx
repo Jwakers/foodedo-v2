@@ -11,7 +11,6 @@ import { minimumServingsNotice } from "@/lib/domain/ingredient-scaling";
 
 import { ChevronRight, Ellipsis, Minus, Plus } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
 import { useCallback, useId, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
@@ -28,6 +27,10 @@ import {
   DrawerStackView,
   useDrawerStack,
 } from "@/components/ui/drawer-stack";
+import {
+  RecipePreviewDrawer,
+  type RecipePreviewTarget,
+} from "@/features/recipes/recipe-preview-stack";
 import { usePersonalRecipe } from "@/features/recipes/use-personal-recipe";
 import { PlanMealActions } from "@/features/plan/plan-meal-actions";
 import { planMealDrawerViews } from "@/features/plan/plan-meal-drawer";
@@ -52,7 +55,7 @@ export function PlanMealRow({
   onReplaceImportedMeal,
   onChooseMeal,
   readOnly = false,
-  recipeHref,
+  recipePreview,
 }: {
   row: GuestPlanMealRow;
   onRemoveMeal?: (date: string) => Promise<unknown> | void;
@@ -66,7 +69,7 @@ export function PlanMealRow({
   ) => Promise<unknown> | void;
   onChooseMeal?: (date: string) => Promise<unknown> | void;
   readOnly?: boolean;
-  recipeHref?: string;
+  recipePreview?: RecipePreviewTarget | null;
 }) {
   if (row.kind === "empty") {
     return (
@@ -114,7 +117,7 @@ export function PlanMealRow({
       onReplaceImportedMeal={onReplaceImportedMeal}
       onChooseMeal={onChooseMeal}
       readOnly={readOnly}
-      recipeHref={recipeHref}
+      recipePreview={recipePreview}
     />
   );
 }
@@ -126,7 +129,7 @@ function PlannedMealRow({
   onReplaceImportedMeal,
   onChooseMeal,
   readOnly,
-  recipeHref,
+  recipePreview,
 }: {
   row: Extract<GuestPlanMealRow, { kind: "planned" }>;
   onRemoveMeal?: (date: string) => Promise<unknown> | void;
@@ -140,7 +143,7 @@ function PlannedMealRow({
   ) => Promise<unknown> | void;
   onChooseMeal?: (date: string) => Promise<unknown> | void;
   readOnly: boolean;
-  recipeHref?: string;
+  recipePreview?: RecipePreviewTarget | null;
 }) {
   const ingredientDescriptionId = useId();
   const hasIngredients =
@@ -151,9 +154,18 @@ function PlannedMealRow({
     row.requestedServings === undefined
       ? null
       : minimumServingsNotice(row.meal, row.requestedServings);
+  const target =
+    recipePreview === undefined
+      ? {
+          type: "catalogue" as const,
+          catalogueMealId: row.meal.id,
+          catalogueVersion: row.meal.version,
+          requestedServings: row.requestedServings,
+        }
+      : recipePreview;
   const summary = (
     <>
-      <div className="relative h-16.5 w-20.5 shrink-0 overflow-hidden rounded-sm bg-mist">
+      <span className="relative h-16.5 w-20.5 shrink-0 overflow-hidden rounded-sm bg-mist">
         {row.meal.imageSrc ? (
           <Image
             src={row.meal.imageSrc}
@@ -163,63 +175,68 @@ function PlannedMealRow({
             className="object-cover"
           />
         ) : null}
-      </div>
+      </span>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <p className="truncate font-display text-18 font-semibold tracking-card text-ink">
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="truncate font-display text-18 font-semibold tracking-card text-ink">
           {formatRecipeHeading(row.meal.title)}
-        </p>
+        </span>
         {allergyLabel ? (
-          <p className="flex items-start gap-1 text-12 font-semibold text-cadmium">
+          <span className="flex items-start gap-1 text-12 font-semibold text-cadmium">
             <TriangleAlert
               aria-hidden="true"
               className="mt-0.5 size-3 shrink-0"
             />
             {allergyLabel}
-          </p>
+          </span>
         ) : null}
         {servingNotice ? (
-          <p className="text-12 text-graphite">{servingNotice}</p>
+          <span className="text-12 text-graphite">{servingNotice}</span>
         ) : null}
         {row.durationLabel ? (
-          <p className="flex items-center gap-1 text-12 text-graphite">
+          <span className="flex items-center gap-1 text-12 text-graphite">
             {row.durationLabel}
-            {recipeHref ? (
+            {target ? (
               <ChevronRight
                 aria-hidden="true"
                 className="size-4 shrink-0"
                 strokeWidth={1.8}
               />
             ) : null}
-          </p>
-        ) : recipeHref ? (
-          <p className="flex items-center gap-1 text-12 text-graphite">
+          </span>
+        ) : target ? (
+          <span className="flex items-center gap-1 text-12 text-graphite">
             View recipe
             <ChevronRight
               aria-hidden="true"
               className="size-4 shrink-0"
               strokeWidth={1.8}
             />
-          </p>
+          </span>
         ) : null}
         <PlanIngredientTags id={ingredientDescriptionId} meal={row.meal} />
-      </div>
+      </span>
     </>
   );
 
   return (
     <div className="flex min-h-21.5 items-center gap-2.5 border-b border-border py-2.5">
-      {recipeHref ? (
-        <Link
-          href={recipeHref}
-          aria-label={`View ${formatRecipeHeading(row.meal.title)} recipe`}
-          aria-describedby={
-            hasIngredients ? ingredientDescriptionId : undefined
+      {target ? (
+        <RecipePreviewDrawer
+          target={target}
+          trigger={
+            <button
+              type="button"
+              aria-label={`View ${formatRecipeHeading(row.meal.title)} recipe`}
+              aria-describedby={
+                hasIngredients ? ingredientDescriptionId : undefined
+              }
+              className="flex min-w-0 flex-1 items-center gap-2.5 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cadmium"
+            >
+              {summary}
+            </button>
           }
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cadmium"
-        >
-          {summary}
-        </Link>
+        />
       ) : (
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           {summary}

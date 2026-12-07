@@ -413,6 +413,114 @@ test("sign-in resumes an invitation once without trapping subsequent navigation"
   ).toBeVisible();
 });
 
+test("opens a planned recipe in place and returns focus to the meal", async ({
+  page,
+}) => {
+  await page.goto("https://household.fixture/");
+  const trigger = page.getByRole("button", {
+    name: "View Family tomato pasta recipe",
+  });
+  await trigger.click();
+  const drawer = page.getByRole("dialog", { name: "Recipe details" });
+  await expect(
+    drawer.getByRole("heading", { name: "Ingredients" }),
+  ).toBeVisible();
+  await expect(drawer.getByText("fresh basil", { exact: false })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: /Swap in/ })).toHaveCount(0);
+  await expect(page).toHaveURL("https://household.fixture/");
+  await drawer.getByRole("button", { name: "Close recipe details" }).click();
+  await expect(drawer).not.toBeVisible();
+  await expect(trigger).toBeFocused();
+});
+
+test("Week shows an informational pack note below the planned meals", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("https://household.fixture/?screen=week&pack-leftovers");
+  const note = page.getByRole("complementary", {
+    name: "Possible leftovers",
+  });
+  await expect(note).toContainText("750g needed");
+  await expect(note).toHaveCSS("background-color", "rgb(238, 246, 252)");
+  await expect(note).toContainText("2 × 500g packs, 250g spare");
+  await expect(
+    note.getByRole("button", { name: "Dismiss Possible leftovers" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Review swap" })).toHaveCount(
+    0,
+  );
+  const meal = page.getByRole("button", {
+    name: "View Family tomato pasta recipe",
+  });
+  await expect
+    .poll(async () => (await meal.boundingBox())!.y)
+    .toBeLessThan((await note.boundingBox())!.y);
+  await note.screenshot({
+    path: testInfo.outputPath("pack-leftovers-info-box.png"),
+  });
+  await note
+    .getByRole("button", { name: "Dismiss Possible leftovers" })
+    .press("Enter");
+  await expect(note).toBeHidden();
+  await expect(meal).toBeVisible();
+});
+
+test("plan review places the pack note between meals and save controls", async ({
+  page,
+}) => {
+  await page.goto(
+    "https://household.fixture/?screen=plan-review&pack-leftovers",
+  );
+  const note = page.getByRole("complementary", {
+    name: "Possible leftovers",
+  });
+  const meal = page.getByRole("button", {
+    name: "View Family tomato pasta recipe",
+  });
+  const save = page.getByRole("button", { name: /^Save (household|my) plan$/ });
+  await expect(note).toContainText("250g spare");
+  await expect(save).toBeVisible();
+  const noteElement = await note.elementHandle();
+  expect(
+    await meal.evaluate(
+      (element, target) =>
+        Boolean(
+          element.compareDocumentPosition(target!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+        ),
+      noteElement,
+    ),
+  ).toBe(true);
+  expect(
+    await save.evaluate(
+      (element, target) =>
+        Boolean(
+          element.compareDocumentPosition(target!) &
+          Node.DOCUMENT_POSITION_PRECEDING,
+        ),
+      noteElement,
+    ),
+  ).toBe(true);
+  await note
+    .getByRole("button", { name: "Dismiss Possible leftovers" })
+    .click();
+  await expect(note).toBeHidden();
+  await expect(save).toBeEnabled();
+});
+
+test("Week hides the note when meals use whole packs", async ({ page }) => {
+  await page.goto(
+    "https://household.fixture/?screen=week&pack-leftovers&meals=multiple",
+  );
+  await expect(
+    page.getByRole("button", { name: "View Another plan dinner recipe" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("complementary", { name: "Possible leftovers" }),
+  ).toHaveCount(0);
+});
+
 test("switches independent weeks and shopping contexts and remembers Private after reload", async ({
   page,
 }) => {
@@ -420,7 +528,7 @@ test("switches independent weeks and shopping contexts and remembers Private aft
   await page.goto("https://household.fixture/");
   await expect(page.getByRole("heading", { name: "Our week" })).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "View Family tomato pasta recipe" }),
+    page.getByRole("button", { name: "View Family tomato pasta recipe" }),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Plan and shop for Household" })
@@ -430,10 +538,10 @@ test("switches independent weeks and shopping contexts and remembers Private aft
     .click();
   await expect(page.getByRole("heading", { name: "My week" })).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "View Private work-trip dinner recipe" }),
+    page.getByRole("button", { name: "View Private work-trip dinner recipe" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "View Family tomato pasta recipe" }),
+    page.getByRole("button", { name: "View Family tomato pasta recipe" }),
   ).toHaveCount(0);
   await page.getByRole("button", { name: "Shop tab", exact: true }).click();
   await expect(
@@ -1057,7 +1165,7 @@ test("archived plans retain meals and date ranges without offering edits", async
   ).toBeVisible();
   await expect(page.getByText("View only", { exact: true })).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "View Family tomato pasta recipe" }),
+    page.getByRole("button", { name: "View Family tomato pasta recipe" }),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /^Actions for / })).toHaveCount(
     0,

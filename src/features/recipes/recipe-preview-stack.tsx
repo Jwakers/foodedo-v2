@@ -1,7 +1,12 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { DrawerBody } from "@/components/ui/drawer";
+import {
+  Drawer,
+  DrawerBody,
+  DrawerContent,
+  DrawerTrigger,
+} from "@/components/ui/drawer";
 import {
   DrawerStack,
   DrawerStackView,
@@ -25,6 +30,34 @@ type OpenRecipePreview = (
   target: RecipePreviewTarget,
   trigger: HTMLElement,
 ) => void;
+
+export function RecipePreviewDrawer({
+  target,
+  trigger,
+}: {
+  target: RecipePreviewTarget;
+  trigger: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Drawer open={open} onOpenChange={setOpen}>
+      <DrawerTrigger asChild>{trigger}</DrawerTrigger>
+      <DrawerContent className="h-[min(92dvh,52rem)]">
+        {open ? (
+          <DrawerStack rootId="recipe">
+            <DrawerStackView id="recipe" layout="fill">
+              {target.type === "personal" ? (
+                <PersonalPreview target={target} />
+              ) : (
+                <CataloguePreview target={target} />
+              )}
+            </DrawerStackView>
+          </DrawerStack>
+        ) : null}
+      </DrawerContent>
+    </Drawer>
+  );
+}
 
 /** Keeps the breakdown mounted so Back restores its scroll position and focus. */
 export function RecipePreviewStack({
@@ -100,7 +133,7 @@ function PersonalPreview({
   onBack,
 }: {
   target: Extract<RecipePreviewTarget, { type: "personal" }>;
-  onBack: () => void;
+  onBack?: () => void;
 }) {
   const meal = usePersonalRecipe(target.recipeId);
   return (
@@ -116,7 +149,7 @@ function CataloguePreview({
   onBack,
 }: {
   target: Extract<RecipePreviewTarget, { type: "catalogue" }>;
-  onBack: () => void;
+  onBack?: () => void;
 }) {
   const meal = useCatalogueMeal(
     target.catalogueMealId,
@@ -137,7 +170,7 @@ function PreviewResult({
 }: {
   meal: CatalogueMeal | PersonalRecipeMeal | null | undefined;
   requestedServings?: number;
-  onBack: () => void;
+  onBack?: () => void;
 }) {
   if (meal)
     return (
@@ -162,7 +195,7 @@ function PreviewResult({
         <p className="py-6 text-15 text-graphite" role="status">
           {meal === undefined
             ? "Loading recipe…"
-            : "This recipe is no longer available. Go back to the ingredient breakdown."}
+            : "This recipe is no longer available."}
         </p>
       </DrawerBody>
     </>

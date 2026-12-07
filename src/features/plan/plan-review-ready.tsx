@@ -12,6 +12,7 @@ import {
   useGuestPlanReviewDockEffect,
   useGuestPlanReviewDockHidden,
 } from "@/features/plan/guest-plan-review-chrome";
+import { PlanPackGuidance } from "@/features/plan/plan-pack-guidance";
 import { PlanMealRow } from "@/features/plan/plan-meal-row";
 import { PlanIngredientReuse } from "@/features/plan/plan-ingredient-reuse";
 import { SavePlanDrawer } from "@/features/plan/save-plan-drawer";
@@ -170,6 +171,7 @@ export function PlanReviewReady({
             </li>
           ))}
         </ul>
+        <PlanPackGuidance />
       </PlanIngredientReuse>
 
       {canAddDay ? (

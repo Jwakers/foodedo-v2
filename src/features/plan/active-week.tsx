@@ -17,6 +17,7 @@ import { useHouseholdSpace } from "@/features/household/household-context";
 import { ButtonLink } from "@/components/ui/button";
 import { Button } from "@/components/ui/button";
 import { ActivePlanAdjustDrawer } from "@/features/plan/active-plan-adjust-drawer";
+import { PlanPackGuidance } from "@/features/plan/plan-pack-guidance";
 import { PlanMealRow } from "@/features/plan/plan-meal-row";
 import type { RecipePreviewTarget } from "@/features/recipes/recipe-preview-stack";
 import { PlanIngredientReuse } from "@/features/plan/plan-ingredient-reuse";
@@ -29,10 +30,6 @@ import {
   useCatalogueMeals,
   useCurrentCatalogue,
 } from "@/features/recipes/use-catalogue";
-import {
-  personalRecipeDetailPath,
-  recipeDetailPath,
-} from "@/lib/routing/recipes";
 import { catalogueMealReferenceKey } from "@/lib/domain/recipes";
 import { NextPlanPrompt } from "@/features/plan/next-plan-prompt";
 import { PlanHistoryPicker } from "@/features/plan/plan-history-picker";
@@ -49,6 +46,7 @@ export type ActiveWeekPlan = {
     ActivePlanWeekSlot & {
       recipeId?: string;
       slotId?: string;
+      isAvailable?: boolean;
     }
   >;
 };
@@ -196,31 +194,6 @@ export function ActiveWeek({
     mealsById,
   });
   const hasPendingAction = isReplanning || isStartingNextPlan;
-  const recipeHrefByDate = new Map(
-    plan.mealSlots.flatMap((slot) =>
-      slot.recipeId || slot.catalogueMealSlug
-        ? [
-            [
-              slot.date,
-              slot.recipeId
-                ? personalRecipeDetailPath(
-                    slot.recipeId,
-                    plan.servings,
-                    plan.servings,
-                  )
-                : recipeDetailPath(
-                    slot.catalogueMealSlug!,
-                    {
-                      catalogueMealId: slot.catalogueMealId ?? undefined,
-                      catalogueVersion: slot.catalogueVersion ?? undefined,
-                    },
-                    plan.servings,
-                  ),
-            ] as const,
-          ]
-        : [],
-    ),
-  );
   const recipePreviewByDate = new Map<string, RecipePreviewTarget>(
     plan.mealSlots.flatMap((slot) => {
       const target: RecipePreviewTarget | null = slot.recipeId
@@ -437,11 +410,15 @@ export function ActiveWeek({
                       );
                   }
                 }}
-                recipeHref={recipeHrefByDate.get(row.date)}
+                recipePreview={recipePreviewByDate.get(row.date) ?? null}
               />
             </li>
           ))}
         </ul>
+        {!isArchived &&
+        plan.mealSlots.every((slot) => slot.isAvailable !== false) ? (
+          <PlanPackGuidance />
+        ) : null}
       </PlanIngredientReuse>
 
       {isArchived ? null : (
