@@ -2,6 +2,7 @@ import { createServingSaveQueue } from "../../src/features/plan/serving-save-que
 import { expect, test } from "@playwright/test";
 import {
   beginGuestPlanDraftWithMeal,
+  createGuestPlanDraftWithMeal,
   beginNextGuestPlanDraft,
   beginReplannedGuestPlanDraft,
   ensureGuestPlanDraft,
@@ -1223,4 +1224,67 @@ test("serving saves for different meals share the latest draft revision and a fa
   expect(
     ((await store.read()) as GuestDraft).mealChoices[0]?.servingsOverride,
   ).toBe(3);
+});
+
+for (const operation of ["replace", "extend"] as const) {
+  test(`recipe planner refuses to ${operation} a newer local draft`, async () => {
+    const seed = createGuestDraft({
+      planStartDate: "2030-11-01",
+      planDays: 3,
+      catalogueMeals,
+      now: 100,
+    });
+    const newer = { ...seed, updatedAt: 200 };
+    const store = createMemoryStore(newer);
+    const common = {
+      catalogue,
+      expectedDraft: seed,
+      store,
+      now: 300,
+      catalogueMealId: "meal-30",
+      catalogueVersion: 2,
+    };
+    await expect(
+      operation === "replace"
+        ? replaceGuestPlanMeal({ ...common, date: seed.planStartDate })
+        : extendCurrentGuestPlanDraft(common),
+    ).rejects.toThrow("This draft changed.");
+    expect(await store.read()).toEqual(newer);
+    expect(store.writes).toBe(0);
+  });
+}
+
+test("explicit recipe-plan creation contains only the selected recipe", async () => {
+  const store = createMemoryStore();
+  const created = await createGuestPlanDraftWithMeal({
+    catalogue,
+    catalogueMealId: "meal-30",
+    catalogueVersion: 2,
+    planStartDate: "2030-11-01",
+    planDays: 5,
+    servings: 2,
+    now: 100,
+    store,
+  });
+  expect(created.mealChoices.map((c) => c.catalogueMealId)).toEqual([
+    "meal-30",
+    null,
+    null,
+    null,
+    null,
+  ]);
+  expect(created.servings).toBe(2);
+  expect(store.writes).toBe(1);
+  await expect(
+    createGuestPlanDraftWithMeal({
+      catalogue,
+      catalogueMealId: "meal-1",
+      catalogueVersion: 2,
+      planStartDate: "2030-11-01",
+      now: 200,
+      store,
+    }),
+  ).rejects.toThrow("This draft changed.");
+  expect(await store.read()).toEqual(created);
+  expect(store.writes).toBe(1);
 });

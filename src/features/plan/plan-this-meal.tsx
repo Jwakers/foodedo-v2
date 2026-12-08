@@ -2,7 +2,13 @@
 
 import { track, safePath } from "@/lib/analytics";
 import { formatRecipeHeading } from "@/lib/domain/recipe-headings";
-import { CalendarPlus, Plus, X } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarPlus,
+  ChevronRight,
+  FilePenLine,
+  X,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -62,10 +68,26 @@ export function PlanThisMeal({
 
       <DrawerContent>
         <DrawerHeader>
+          {planner.view === "slots" && planner.canChooseDestination ? (
+            <Button
+              key={planner.view}
+              autoFocus
+              type="button"
+              variant="ghost"
+              size="headerIcon"
+              aria-label="Back to plan choices"
+              disabled={planner.planningDate !== null || planner.isAddingDay}
+              onClick={planner.back}
+            >
+              <ArrowLeft aria-hidden="true" className="size-5" />
+            </Button>
+          ) : null}
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <DrawerTitle>Plan this meal</DrawerTitle>
             <DrawerDescription>
-              Choose where to add {formatRecipeHeading(meal.title)}.
+              {planner.view === "slots"
+                ? `${planner.targetLabel} is full. Choose a meal to replace with ${formatRecipeHeading(meal.title)}.`
+                : `Choose where to add ${formatRecipeHeading(meal.title)}.`}
             </DrawerDescription>
           </div>
           <DrawerClose asChild>
@@ -75,49 +97,114 @@ export function PlanThisMeal({
           </DrawerClose>
         </DrawerHeader>
         <DrawerBody>
-          <ul>
-            {planner.days.map((day) => (
-              <li key={day.date}>
-                <PlanDayOption
-                  day={day}
-                  mealId={meal.id}
-                  isPlanning={planner.planningDate === day.date}
-                  disabled={
-                    planner.planningDate !== null || planner.isAddingDay
-                  }
-                  onSelect={() => void planner.planOnDate(day.date)}
+          {planner.view === "destinations" ? (
+            <div className="pb-4">
+              {planner.hasCurrentPlan ? (
+                <PlanDestination
+                  autoFocus
+                  title="Current plan"
+                  description="Add to the plan you’re using now."
+                  icon={<CalendarPlus aria-hidden="true" className="size-5" />}
+                  onSelect={() => void planner.chooseCurrentPlan()}
                 />
-              </li>
-            ))}
-          </ul>
-          {planner.nextPlanDate ? (
-            <div className="flex flex-col items-center gap-1.5 py-4">
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={planner.isAddingDay || planner.planningDate !== null}
-                aria-busy={planner.isAddingDay || undefined}
-                className="h-11 w-full rounded-full border-leaf text-13 font-semibold text-leaf hover:border-leaf hover:bg-leaf-soft disabled:border-border"
-                onClick={() => void planner.addDay()}
-              >
-                {planner.isAddingDay ? (
-                  "Adding another meal…"
-                ) : (
-                  <>
-                    <Plus aria-hidden="true" className="size-4" />
-                    Add another meal
-                  </>
-                )}
-              </Button>
-              <p className="max-w-80 text-center text-11 leading-4 text-graphite">
-                Adds {formatRecipeHeading(meal.title)} and extends your plan by
-                one day.
-              </p>
+              ) : null}
+              {planner.hasDraft ? (
+                <PlanDestination
+                  autoFocus={!planner.hasCurrentPlan}
+                  title="Draft plan"
+                  description="Keep working on your unsaved plan."
+                  icon={<FilePenLine aria-hidden="true" className="size-5" />}
+                  onSelect={() => void planner.chooseDraft()}
+                />
+              ) : null}
             </div>
-          ) : null}
+          ) : planner.view === "adding" ? (
+            <p role="status" className="py-6 text-14 text-graphite">
+              Adding meal to your plan…
+            </p>
+          ) : planner.view === "create" ? (
+            <div className="flex flex-col gap-4 py-4">
+              <div>
+                <h3 className="font-display text-20 font-semibold text-ink">
+                  Create a plan?
+                </h3>
+                <p className="mt-2 text-14 leading-6 text-graphite">
+                  Start a plan with {formatRecipeHeading(meal.title)}. You can
+                  add more meals whenever you’re ready.
+                </p>
+              </div>
+              <Button
+                disabled={planner.isCreating}
+                aria-busy={planner.isCreating || undefined}
+                onClick={() => void planner.createPlan()}
+              >
+                {planner.isCreating
+                  ? "Creating plan…"
+                  : "Create plan and add meal"}
+              </Button>
+            </div>
+          ) : (
+            <>
+              <ul>
+                {planner.days.map((day) => (
+                  <li key={day.date}>
+                    <PlanDayOption
+                      day={day}
+                      mealId={meal.id}
+                      isPlanning={planner.planningDate === day.date}
+                      disabled={
+                        planner.planningDate !== null || planner.isAddingDay
+                      }
+                      onSelect={() => void planner.planOnDate(day.date)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </DrawerBody>
       </DrawerContent>
     </Drawer>
+  );
+}
+
+function PlanDestination({
+  autoFocus,
+  title,
+  description,
+  icon,
+  onSelect,
+}: {
+  autoFocus?: boolean;
+  title: string;
+  description: string;
+  icon: React.ReactNode;
+  onSelect: () => void;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      onClick={onSelect}
+      autoFocus={autoFocus}
+      className="h-auto min-h-20 w-full justify-start gap-3 rounded-none border-b border-border px-0 py-4 text-left whitespace-normal"
+    >
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-leaf-soft text-leaf">
+        {icon}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="font-display text-16 font-semibold text-ink">
+          {title}
+        </span>
+        <span className="text-12 font-normal leading-5 text-graphite">
+          {description}
+        </span>
+      </span>
+      <ChevronRight
+        aria-hidden="true"
+        className="size-4 shrink-0 text-graphite"
+      />
+    </Button>
   );
 }
 

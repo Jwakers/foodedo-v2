@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { api } from "../../../convex/_generated/api";
 import { useFoodedoAuth } from "@/features/auth/use-foodedo-auth";
 import {
+  createGuestPlanDraftWithMeal,
   extendCurrentGuestPlanDraft,
   readCurrentGuestPlanDraft,
   replaceGuestPlanMeal,
@@ -31,7 +32,12 @@ import {
   type CatalogueMealSummary,
 } from "@/lib/domain/recipes";
 
-type PlannerTarget =
+import { createIndexedDbGuestDraftStore } from "@/lib/platform/guest-draft-store";
+import { getDraftSpaceKey } from "@/lib/platform/draft-space";
+import { fallbackPrePlanSetup, usePrePlanSetup } from "./use-pre-plan-setup";
+import { bindReviewSource } from "./review-source";
+
+type PlannerTarget = { spaceKey: string } & (
   | {
       kind: "saved";
       mealPlanId: Id<"mealPlans">;
@@ -41,12 +47,10 @@ type PlannerTarget =
       kind: "draft";
       draft: GuestDraft;
       reviewPath: "/week" | "/week/new";
-    };
+    }
+);
 
-/**
- * Recipe detail uses the saved active plan, then a local draft, regardless of
- * their date ranges. Without either, start setup with this meal selected.
- */
+/** Add directly; ask only when there are two destinations or a full plan. */
 export function usePlanThisMeal({
   catalogueMealId,
   catalogueVersion,
@@ -54,7 +58,14 @@ export function usePlanThisMeal({
   catalogueMealId: string;
   catalogueVersion: number;
 }) {
-  const { spaceArgs, ready: spaceReady } = useHouseholdSpace();
+  const { spaceArgs, spaceKey, ready: spaceReady } = useHouseholdSpace();
+  const store = useMemo(
+    () =>
+      createIndexedDbGuestDraftStore(
+        spaceKey === "guest" ? "current" : spaceKey,
+      ),
+    [spaceKey],
+  );
   const router = useRouter();
   const { status, isAuthenticated } = useFoodedoAuth();
   const currentPlan = useQuery(
@@ -65,19 +76,29 @@ export function usePlanThisMeal({
     api.planningPreferences.getCurrent,
     isAuthenticated ? {} : "skip",
   );
-  const savedCatalogueMeals = useQuery(
-    api.mealPlans.getCatalogueSelectionSignals,
-    isAuthenticated && spaceReady ? spaceArgs : "skip",
-  );
+  const { setup } = usePrePlanSetup(fallbackPrePlanSetup(preferences));
   const planSavedMeal = useMutation(api.mealPlans.planMeal);
   const addSavedPlanDay = useMutation(api.mealPlans.addPlanDay);
   const { catalogue: draftCatalogue, refreshStoredReferences } =
     useGuestDraftCatalogue();
-  const [target, setTarget] = useState<PlannerTarget | null>(null);
+  const [selectedTarget, setTarget] = useState<PlannerTarget | null>(null);
+  const [destinations, setDestinations] = useState<{
+    spaceKey: string;
+    draft: GuestDraft | null;
+  } | null>(null);
+  // Discard the previous context, including when the user later switches back.
+  if (destinations && destinations.spaceKey !== spaceKey) {
+    setDestinations(null);
+    setTarget(null);
+  }
+  const choices = destinations?.spaceKey === spaceKey ? destinations : null;
+  const target =
+    choices && selectedTarget?.spaceKey === spaceKey ? selectedTarget : null;
   const [pending, setPending] = useState<
     | { kind: "opening" }
     | { kind: "planning"; date: string }
     | { kind: "adding" }
+    | { kind: "creating" }
     | null
   >(null);
   const mealsByReference = useMemo(
@@ -93,28 +114,14 @@ export function usePlanThisMeal({
     (status === "guest" || status === "authenticated") &&
     guestCatalogue !== null &&
     (!isAuthenticated ||
-      (currentPlan !== undefined &&
-        preferences !== undefined &&
-        savedCatalogueMeals !== undefined));
+      (currentPlan !== undefined && preferences !== undefined));
 
   let days: PlanThisMealDay[] = [];
-  if (target?.kind === "saved" && currentPlan) {
+  if (target?.kind === "saved" && currentPlan?._id === target.mealPlanId) {
     days = savedPlanDays(currentPlan);
   } else if (target?.kind === "draft") {
     days = draftPlanDays(target.draft, mealsByReference);
   }
-  const nextPlanDate =
-    target?.kind === "saved" && currentPlan
-      ? nextPlanDay(currentPlan)
-      : target?.kind === "draft"
-        ? nextPlanDay({
-            startDate: target.draft.planStartDate,
-            endDate: addDaysToPlanDate(
-              target.draft.planStartDate,
-              target.draft.planDays - 1,
-            ),
-          })
-        : null;
 
   function handleSavedPlanFailure(
     status:
@@ -126,6 +133,7 @@ export function usePlanThisMeal({
   ) {
     switch (status) {
       case "plan_changed":
+        setTarget(null);
         toast.info("Your plan just changed.", {
           description: "Check the meals and try again.",
         });
@@ -147,12 +155,106 @@ export function usePlanThisMeal({
     }
   }
 
-  function startWeek() {
-    const params = new URLSearchParams({
-      meal: catalogueMealId,
-      version: String(catalogueVersion),
-    });
-    router.push(`/week/setup?${params}`);
+  async function createPlan() {
+    if (
+      !choices ||
+      choices.draft ||
+      currentPlan ||
+      !guestCatalogue ||
+      pending !== null
+    )
+      return;
+    setPending({ kind: "creating" });
+    try {
+      await createGuestPlanDraftWithMeal({
+        catalogue: guestCatalogue,
+        catalogueMealId,
+        catalogueVersion,
+        planStartDate: setup.startDate,
+        planDays: setup.planDays,
+        servings: setup.servings,
+        reviewSource: isAuthenticated ? bindReviewSource(null) : undefined,
+        store,
+      });
+      if (getDraftSpaceKey() !== store.key) return;
+      setDestinations(null);
+      router.push("/week");
+      toast.success("Plan created with this meal");
+    } catch (error) {
+      console.error("Failed to create a plan with this meal.", error);
+      setDestinations(null);
+      toast.error(
+        error instanceof Error &&
+          error.message.startsWith("This draft changed.")
+          ? "A draft was created elsewhere. Reopen Plan this meal to add to it."
+          : "Foodedo couldn’t create your plan. Check storage access and try again.",
+      );
+    } finally {
+      setPending(null);
+    }
+  }
+
+  function savedTarget(): PlannerTarget | null {
+    if (!currentPlan) return null;
+    if (currentPlan.hasActivePlanConflict) {
+      toast.info("Resolve your active plan conflict first.", {
+        description: "Open Week and choose which plan to keep.",
+      });
+      return null;
+    }
+    return {
+      kind: "saved",
+      spaceKey,
+      mealPlanId: currentPlan._id,
+      expectedUpdatedAt: currentPlan.updatedAt,
+    };
+  }
+
+  function draftTarget(draft: GuestDraft): PlannerTarget {
+    return {
+      kind: "draft",
+      spaceKey,
+      draft,
+      reviewPath: currentPlan ? "/week/new" : "/week",
+    };
+  }
+
+  async function addToTarget(selected: PlannerTarget) {
+    const options =
+      selected.kind === "saved" && currentPlan?._id === selected.mealPlanId
+        ? savedPlanDays(currentPlan)
+        : selected.kind === "draft"
+          ? draftPlanDays(selected.draft, mealsByReference)
+          : [];
+    if (
+      options.some((day) => day.planned?.catalogueMealId === catalogueMealId)
+    ) {
+      setDestinations(null);
+      toast.info("This meal is already in your plan.");
+      return;
+    }
+    const empty = options.find((day) => day.planned === null);
+    if (empty) {
+      await planOnDate(empty.date, selected);
+      return;
+    }
+    const next =
+      selected.kind === "draft"
+        ? nextPlanDay({
+            startDate: selected.draft.planStartDate,
+            endDate: addDaysToPlanDate(
+              selected.draft.planStartDate,
+              selected.draft.planDays - 1,
+            ),
+          })
+        : currentPlan
+          ? nextPlanDay(currentPlan)
+          : null;
+    if (next) {
+      await addDay(selected);
+      return;
+    }
+    setTarget(selected);
   }
 
   async function openPlanner() {
@@ -162,30 +264,16 @@ export function usePlanThisMeal({
       return;
     }
 
-    const hasSavedPlan = isAuthenticated && Boolean(currentPlan);
-    const reviewPath = hasSavedPlan ? "/week/new" : "/week";
-    if (currentPlan?.hasActivePlanConflict) {
-      toast.info("Resolve your active plan conflict first.", {
-        description: "Open Week and choose which plan to keep.",
-      });
-      return;
-    }
     setPending({ kind: "opening" });
     try {
-      if (currentPlan) {
-        setTarget({
-          kind: "saved",
-          mealPlanId: currentPlan._id,
-          expectedUpdatedAt: currentPlan.updatedAt,
-        });
-        return;
-      }
-      const draft = await readCurrentGuestPlanDraft(guestCatalogue);
-      if (draft) {
-        setTarget({ kind: "draft", draft, reviewPath });
-        return;
-      }
-      startWeek();
+      const draft = await readCurrentGuestPlanDraft(guestCatalogue, store);
+      if (getDraftSpaceKey() !== store.key) return;
+      setTarget(null);
+      const unfinished = draft?.claim?.completedAt === undefined ? draft : null;
+      setDestinations({ spaceKey, draft: unfinished });
+      if (currentPlan && unfinished) return;
+      const selected = unfinished ? draftTarget(unfinished) : savedTarget();
+      if (selected) await addToTarget(selected);
     } catch (error) {
       console.error("Failed to open Plan this meal.", error);
       toast.error(
@@ -196,7 +284,19 @@ export function usePlanThisMeal({
     }
   }
 
-  async function planOnDate(date: string) {
+  async function chooseCurrentPlan() {
+    if (!choices || pending !== null) return;
+    const selected = savedTarget();
+    if (selected) await addToTarget(selected);
+  }
+
+  async function chooseDraft() {
+    if (!choices?.draft || pending !== null) return;
+    await addToTarget(draftTarget(choices.draft));
+  }
+
+  async function planOnDate(date: string, selected = target) {
+    const target = selected;
     if (target === null || pending !== null) {
       return;
     }
@@ -205,7 +305,7 @@ export function usePlanThisMeal({
     try {
       let viewPath: "/week" | "/week/new" = "/week";
       if (target.kind === "saved") {
-        if (!currentPlan) {
+        if (!currentPlan || currentPlan._id !== target.mealPlanId) {
           toast.info("You no longer have an active plan.");
           setTarget(null);
           return;
@@ -228,6 +328,8 @@ export function usePlanThisMeal({
         }
         await replaceGuestPlanMeal({
           catalogue: guestCatalogue,
+          expectedDraft: target.draft,
+          store,
           date,
           catalogueMealId,
           catalogueVersion,
@@ -236,12 +338,26 @@ export function usePlanThisMeal({
         viewPath = target.reviewPath;
       }
 
+      if (getDraftSpaceKey() !== store.key) return;
       setTarget(null);
+      setDestinations(null);
       toast.success("Meal added to your plan", {
         action: { label: "View plan", onClick: () => router.push(viewPath) },
       });
     } catch (error) {
       console.error("Failed to plan this meal.", error);
+      if (
+        target.kind === "draft" &&
+        error instanceof Error &&
+        error.message.startsWith("This draft changed.")
+      ) {
+        setTarget(null);
+        setDestinations(null);
+        toast.info(
+          "Your draft just changed. Reopen Plan this meal to review it.",
+        );
+        return;
+      }
       toast.error(
         target.kind === "saved"
           ? "Foodedo couldn’t update your plan. Try again."
@@ -252,8 +368,9 @@ export function usePlanThisMeal({
     }
   }
 
-  async function addDay() {
-    if (target === null || pending !== null || nextPlanDate === null) {
+  async function addDay(selected = target) {
+    const target = selected;
+    if (target === null || pending !== null) {
       return;
     }
 
@@ -261,7 +378,7 @@ export function usePlanThisMeal({
     try {
       let viewPath: "/week" | "/week/new" = "/week";
       if (target.kind === "saved") {
-        if (!currentPlan) {
+        if (!currentPlan || currentPlan._id !== target.mealPlanId) {
           toast.info("You no longer have an active plan.");
           setTarget(null);
           return;
@@ -283,6 +400,8 @@ export function usePlanThisMeal({
         }
         await extendCurrentGuestPlanDraft({
           catalogue: guestCatalogue,
+          expectedDraft: target.draft,
+          store,
           catalogueMealId,
           catalogueVersion,
         });
@@ -290,12 +409,26 @@ export function usePlanThisMeal({
         viewPath = target.reviewPath;
       }
 
+      if (getDraftSpaceKey() !== store.key) return;
       setTarget(null);
+      setDestinations(null);
       toast.success("Meal added to your plan", {
         action: { label: "View plan", onClick: () => router.push(viewPath) },
       });
     } catch (error) {
       console.error("Failed to add a day for this meal.", error);
+      if (
+        target.kind === "draft" &&
+        error instanceof Error &&
+        error.message.startsWith("This draft changed.")
+      ) {
+        setTarget(null);
+        setDestinations(null);
+        toast.info(
+          "Your draft just changed. Reopen Plan this meal to review it.",
+        );
+        return;
+      }
       toast.error(
         target.kind === "saved"
           ? "Foodedo couldn’t update your plan. Try again."
@@ -310,16 +443,36 @@ export function usePlanThisMeal({
     isReady,
     isOpening: pending?.kind === "opening",
     planningDate: pending?.kind === "planning" ? pending.date : null,
-    isOpen: target !== null,
+    isOpen: choices !== null,
+    view:
+      pending?.kind === "planning" || pending?.kind === "adding"
+        ? "adding"
+        : target
+          ? "slots"
+          : !choices?.draft && !currentPlan
+            ? "create"
+            : "destinations",
+    canChooseDestination: Boolean(currentPlan && choices?.draft),
+    targetLabel: target?.kind === "saved" ? "Current plan" : "Draft plan",
+    hasCurrentPlan: Boolean(currentPlan),
+    hasDraft: Boolean(choices?.draft),
+    chooseCurrentPlan,
+    chooseDraft,
+    createPlan,
+    isCreating: pending?.kind === "creating",
+    back: () => {
+      if (pending !== null || !choices) return;
+      setTarget(null);
+      setDestinations({ ...choices });
+    },
     days,
-    nextPlanDate,
     isAddingDay: pending?.kind === "adding",
     openPlanner,
     planOnDate,
-    addDay,
     closePlanner: () => {
-      if (pending?.kind !== "planning" && pending?.kind !== "adding") {
+      if (pending === null || pending.kind === "opening") {
         setTarget(null);
+        setDestinations(null);
       }
     },
   };

@@ -302,6 +302,60 @@ export async function beginConfiguredGuestPlanDraft({
   });
 }
 
+/** Explicit recipe-page creation: one chosen meal, remaining slots empty.
+ * A draft created in another tab while confirmation was open is preserved. */
+export async function createGuestPlanDraftWithMeal({
+  catalogue,
+  catalogueMealId,
+  catalogueVersion,
+  planStartDate,
+  planDays = GUEST_PLAN_DAYS,
+  servings = 4,
+  reviewSource,
+  now = Date.now(),
+  store = guestDraftStore(),
+}: {
+  catalogue: GuestCatalogueContract;
+  catalogueMealId: string;
+  catalogueVersion: number;
+  planStartDate: string;
+  planDays?: PlanDays;
+  servings?: number;
+  reviewSource?: GuestDraft["reviewSource"];
+  now?: number;
+  store?: GuestDraftStore;
+}): Promise<GuestDraft> {
+  const selected = catalogueForMealReference(
+    catalogue,
+    catalogueMealId,
+    catalogueVersion,
+    true,
+  );
+  return store.runMutation((raw) => {
+    const existing = parseGuestDraft(raw, selected);
+    if (existing && existing.claim?.completedAt === undefined)
+      throw new Error(
+        "This draft changed. Reopen Plan this meal to review it.",
+      );
+    const draft = createGuestDraft({
+      catalogueMeals: selected.currentMeals,
+      planStartDate,
+      planDays,
+      servings,
+      now,
+      firstCatalogueMealId: catalogueMealId,
+      emptySlotIndexes: Array.from(
+        { length: planDays - 1 },
+        (_, index) => index + 1,
+      ),
+    });
+    return {
+      draft: { ...draft, ...(reviewSource ? { reviewSource } : {}) },
+      write: true,
+    };
+  });
+}
+
 /** Starts a fresh configured week with the chosen meal on its first day. */
 export async function beginGuestPlanDraftWithMeal({
   catalogueMealId,
@@ -593,6 +647,7 @@ export async function removeGuestPlanMeal({
 
 export async function replaceGuestPlanMeal({
   catalogue,
+  expectedDraft,
   date,
   catalogueMealId,
   catalogueVersion,
@@ -600,6 +655,7 @@ export async function replaceGuestPlanMeal({
   store = guestDraftStore(),
 }: {
   catalogue: GuestCatalogueContract;
+  expectedDraft?: GuestDraft;
   date: string;
   catalogueMealId: string;
   catalogueVersion?: number;
@@ -619,6 +675,10 @@ export async function replaceGuestPlanMeal({
       throw new Error(missingDraftMessage);
     }
 
+    if (expectedDraft && !isSameDraftRevision(existing, expectedDraft))
+      throw new Error(
+        "This draft changed. Review the latest week before editing it.",
+      );
     const next = setGuestPlanMeal(
       existing,
       date,
@@ -661,12 +721,14 @@ export async function chooseGuestPlanMealForDate({
 
 export async function extendCurrentGuestPlanDraft({
   catalogue,
+  expectedDraft,
   catalogueMealId,
   catalogueVersion,
   now = Date.now(),
   store = guestDraftStore(),
 }: {
   catalogue: GuestCatalogueContract;
+  expectedDraft?: GuestDraft;
   catalogueMealId?: string;
   catalogueVersion?: number;
   now?: number;
@@ -688,6 +750,10 @@ export async function extendCurrentGuestPlanDraft({
       throw new Error(missingDraftMessage);
     }
 
+    if (expectedDraft && !isSameDraftRevision(existing, expectedDraft))
+      throw new Error(
+        "This draft changed. Review the latest week before editing it.",
+      );
     return {
       draft: extendGuestPlanByOneDay(
         existing,

@@ -15,14 +15,6 @@ test("can leave the recipe planner by closing or swiping without choosing a day"
     name: "Plan this meal",
     exact: true,
   });
-  // A new week is configured before it is generated.
-  await planMeal.click();
-  await expect(
-    page.getByRole("heading", { name: "Plan your week", exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Plan my week", exact: true }).click();
-  await expect(page).toHaveURL(/\/week$/);
-  await page.goBack();
   await planMeal.click();
 
   const planner = page.getByRole("dialog", {
@@ -30,7 +22,11 @@ test("can leave the recipe planner by closing or swiping without choosing a day"
     exact: true,
   });
   await expect(planner).toBeVisible();
-  const originalDays = await planner.locator("li button").allTextContents();
+  const createPlan = planner.getByRole("button", {
+    name: "Create plan and add meal",
+    exact: true,
+  });
+  await expect(createPlan).toBeVisible();
   const recipeUrl = page.url();
   await planner.getByRole("button", { name: "Close", exact: true }).tap();
   await expect(planner).toBeHidden();
@@ -38,7 +34,7 @@ test("can leave the recipe planner by closing or swiping without choosing a day"
 
   await planMeal.tap();
   await expect(planner).toBeVisible();
-  await expect(planner.locator("li button")).toHaveText(originalDays);
+  await expect(createPlan).toBeVisible();
   // A real touch sequence outside the small handle exercises header dragging.
   // Chromium mobile emulation is a regression check, not a physical iOS test.
   const heading = planner.getByRole("heading", { name: "Plan this meal" });
@@ -69,5 +65,5 @@ test("can leave the recipe planner by closing or swiping without choosing a day"
   await expect(planner).toBeHidden();
   await expect(page).toHaveURL(recipeUrl);
   await planMeal.tap();
-  await expect(planner.locator("li button")).toHaveText(originalDays);
+  await expect(createPlan).toBeVisible();
 });
