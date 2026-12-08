@@ -96,14 +96,25 @@ test("Cook keeps ambiguous spice amounts out of the confirmed list", async ({
     page.getByRole("region", { name: "Ingredients for this step" }),
   ).toHaveCount(0);
   await expect(page.locator("mark")).toHaveCount(0);
-  const reference = page.getByRole("region", { name: "Ingredient reference" });
-  await expect(reference).toBeVisible();
-  await expect(reference).toContainText("1 tsp ground coriander");
-  await expect(reference).toContainText("2 bunches fresh coriander");
-  await expect(reference).toContainText("roughly chopped");
   await expect(
-    page.getByText("Check ingredient amounts", { exact: true }),
+    page.getByRole("region", { name: "Ingredient reference" }),
   ).toHaveCount(0);
+  await expect(
+    page.getByText("Add coriander and fry for 30 seconds."),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Show ingredients" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Ingredients", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("ground coriander", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("fresh coriander", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("roughly chopped", { exact: true }),
+  ).toBeVisible();
 });
 
 test("Cook renders authored short references and component-specific amounts after serving scaling", async ({

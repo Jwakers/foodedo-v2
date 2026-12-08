@@ -26,6 +26,76 @@ test("exact occurrences include a quote inside a longer ingredient phrase", () =
   expect(references[0].start).toBe(text.lastIndexOf("the salmon"));
 });
 
+test("peri-peri lime juice, lettuce and separate yoghurt/mayo mentions have unambiguous links", () => {
+  const recipe = prepareRecipeContent({
+    ...authoredIngredientRecipe,
+    ingredients: [
+      {
+        id: "ing08",
+        name: "limes",
+        quantity: "2",
+        shoppingCategory: "fruit_and_veg",
+      },
+      {
+        id: "ing10",
+        name: "little gem lettuce",
+        quantity: "2",
+        unit: "hearts",
+        shoppingCategory: "fruit_and_veg",
+      },
+      {
+        id: "ing06",
+        name: "Greek yoghurt",
+        quantity: "100",
+        unit: "g",
+        shoppingCategory: "dairy_and_eggs",
+      },
+      {
+        id: "ing07",
+        name: "mayonnaise",
+        quantity: "80",
+        unit: "g",
+        shoppingCategory: "pantry",
+      },
+    ],
+    steps: [
+      {
+        id: "step02",
+        text: "Mix in 2 tsp lime juice. Shred the lettuce and set aside.",
+        ingredientUses: [
+          ingredientUse("ing08", "lime juice"),
+          ingredientUse("ing10", "lettuce"),
+        ],
+      },
+      {
+        id: "step07",
+        text: "Spread with a spoonful or two of the yoghurt mayo.",
+        ingredientUses: [
+          ingredientUse("ing06", "yoghurt"),
+          ingredientUse("ing07", "mayo"),
+        ],
+      },
+    ],
+  });
+  expect(
+    recipe.steps.map((step) =>
+      step.ingredientMapping?.references.map((ref) => ({
+        text: step.text.slice(ref.start, ref.end),
+        ids: ref.ingredientIds,
+      })),
+    ),
+  ).toEqual([
+    [
+      { text: "lime juice", ids: ["ing08"] },
+      { text: "lettuce", ids: ["ing10"] },
+    ],
+    [
+      { text: "yoghurt", ids: ["ing06"] },
+      { text: "mayo", ids: ["ing07"] },
+    ],
+  ]);
+});
+
 test("authored tray oil survives verb exclusions while process water stays unlinked", () => {
   const recipe = prepareRecipeContent({
     ...authoredIngredientRecipe,

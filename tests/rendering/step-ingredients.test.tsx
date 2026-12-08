@@ -74,7 +74,7 @@ test("source-only ingredients keep authored amounts", () => {
   expect(html).toContain("½ tsp ground coriander");
 });
 
-test("genuinely ambiguous spices remain visible with a specific reference label", () => {
+test("ambiguous mentions remain plain prose without an ingredient-reference section", () => {
   const html = render({
     ...recipe,
     ingredients: [
@@ -93,11 +93,9 @@ test("genuinely ambiguous spices remain visible with a specific reference label"
   });
   expect(html).not.toContain("<mark");
   expect(html).not.toContain("You’ll need");
-  expect(html).toContain("Ingredient reference");
-  expect(html).not.toContain("<details");
-  expect(html).toContain("recipe totals");
-  expect(html).toContain("Garnish");
-  expect(html).toContain("roughly chopped");
+  expect(html).not.toContain("Ingredient reference");
+  expect(html.replace(/<[^>]+>/g, "")).toContain("Add coriander.");
+  expect(html).not.toContain("<li");
 });
 
 test("generic partial coverage does not produce a warning accordion for prepared mixtures", () => {
