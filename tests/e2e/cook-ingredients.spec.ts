@@ -99,9 +99,55 @@ test("Cook keeps ambiguous spice amounts out of the confirmed list", async ({
   const reference = page.getByRole("region", { name: "Ingredient reference" });
   await expect(reference).toBeVisible();
   await expect(reference).toContainText("1 tsp ground coriander");
-  await expect(reference).toContainText("2 bunch fresh coriander");
+  await expect(reference).toContainText("2 bunches fresh coriander");
   await expect(reference).toContainText("roughly chopped");
   await expect(
     page.getByText("Check ingredient amounts", { exact: true }),
   ).toHaveCount(0);
+});
+
+test("ingredient popovers show scaled quantities and dismiss without changing the step", async ({
+  page,
+}, testInfo) => {
+  await page.goto("https://cook.fixture/");
+  await page.getByRole("button", { name: "I’m ready, start cooking" }).click();
+  const onion = page.getByRole("button", { name: "onion", exact: true });
+  const tooltip = page.getByRole("tooltip");
+  await onion.click();
+  await expect(tooltip).toContainText("2 onions");
+  await expect(tooltip).toContainText("finely chopped");
+  await expect(onion).toHaveAttribute("aria-expanded", "true");
+  const bounds = await tooltip.boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(12);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(378);
+  expect(bounds!.y).toBeGreaterThanOrEqual(12);
+  await page.screenshot({
+    path: testInfo.outputPath("ingredient-popover-mobile.png"),
+  });
+  await onion.click();
+  await expect(tooltip).toHaveCount(0);
+  await onion.focus();
+  await page.keyboard.press("Enter");
+  await expect(tooltip).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tooltip).toHaveCount(0);
+  await expect(onion).toBeFocused();
+  await onion.click();
+  await page
+    .getByRole("button", { name: "ground coriander", exact: true })
+    .click();
+  await expect(tooltip).toHaveCount(1);
+  await expect(tooltip).toContainText("1 tsp ground coriander");
+  await page.getByText("Step 1 of 3").click();
+  await expect(tooltip).toHaveCount(0);
+  await onion.click();
+  await page.getByRole("button", { name: "Next step" }).click();
+  await expect(tooltip).toHaveCount(0);
+  await page.getByRole("button", { name: "oil", exact: true }).click();
+  await expect(tooltip).toContainText("4 tbsp olive oil");
+  await expect(tooltip).toContainText("Recipe total");
+  await page.getByRole("button", { name: "Show ingredients" }).click();
+  await expect(tooltip).toHaveCount(0);
+  await page.getByRole("button", { name: "Back to cooking" }).click();
+  await expect(page.getByText("Step 2 of 3")).toBeVisible();
 });

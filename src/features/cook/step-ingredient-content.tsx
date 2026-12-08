@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { IngredientPopover } from "./ingredient-popover";
 import type { RecipeStep } from "@/lib/domain/recipes";
 import type { ScaledIngredientLine } from "@/lib/domain/ingredient-scaling";
 import {
@@ -82,9 +83,12 @@ export function StepIngredientContent({
           return (
             <Fragment key={reference.start}>
               {prefix}
-              <mark className="rounded-sm bg-leaf-soft px-0.5 text-inherit underline decoration-leaf/50 decoration-2 underline-offset-4">
-                {step.text.slice(reference.start, reference.end)}
-              </mark>
+              <IngredientPopover
+                key={`${step.id}:${reference.start}`}
+                text={step.text.slice(reference.start, reference.end)}
+                line={byId.get(reference.ingredientIds[0]!)!}
+                reference={reference}
+              />
             </Fragment>
           );
         })}
