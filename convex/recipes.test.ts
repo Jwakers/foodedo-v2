@@ -205,7 +205,7 @@ test("unfavouriting preserves a plan's pinned snapshot and reuses it on resave",
       ownerId,
       mealPlanId,
       date: "2030-11-01",
-      recipeId: saved.recipeId,
+      recipeId: saved.recipeId!,
       status: "planned",
       createdAt: 1,
       updatedAt: 1,
@@ -219,7 +219,7 @@ test("unfavouriting preserves a plan's pinned snapshot and reuses it on resave",
     [],
   );
   expect(
-    await asUser.query(api.recipes.getMine, { recipeId: saved.recipeId }),
+    await asUser.query(api.recipes.getMine, { recipeId: saved.recipeId! }),
   ).toMatchObject({
     title: "Stable meal version 2",
     source: { catalogueVersion: 2 },

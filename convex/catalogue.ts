@@ -22,7 +22,10 @@ import {
 import { selectDiscoveryMeals } from "../src/lib/domain/recipe-discovery";
 import { RECIPE_LIMITS } from "../src/lib/domain/recipes";
 import { isPlanDate } from "../src/lib/domain/guest-draft";
-import { getSavedCatalogueRecipes } from "./lib/catalogueRecipes";
+import {
+  catalogueLibraryMemberships,
+  hasCatalogueBookmark,
+} from "./lib/catalogueBookmarks";
 import {
   getActivePlanState,
   getPlanSlots,
@@ -90,15 +93,11 @@ export const getDiscovery = query({
     const ownerId = householdId ? await requireSpace(ctx, householdId) : userId;
     const [meals, saved, active] = await Promise.all([
       getCurrentCatalogueMeals(ctx),
-      userId ? getSavedCatalogueRecipes(ctx, userId) : [],
+      userId ? catalogueLibraryMemberships(ctx, userId) : [],
       ownerId ? getActivePlanState(ctx, ownerId) : null,
     ]);
     const savedMealIds = new Set(
-      saved.flatMap((recipe) =>
-        recipe.source.type === "catalogue"
-          ? [recipe.source.catalogueMealId]
-          : [],
-      ),
+      saved.map((bookmark) => bookmark.catalogueMealId),
     );
     let plannedMealIds = new Set(localPlannedMealIds);
     if (active?.mealPlan && ownerId) {
@@ -236,17 +235,7 @@ export const list = query({
       )
         return false;
       if (ownerId === undefined) return true;
-      return (
-        (await ctx.db
-          .query("recipes")
-          .withIndex("by_owner_and_catalogue_meal_and_saved_at", (q) =>
-            q
-              .eq("ownerId", ownerId)
-              .eq("source.catalogueMealId", meal.catalogueMealId)
-              .gt("savedAt", 0),
-          )
-          .first()) !== null
-      );
+      return await hasCatalogueBookmark(ctx, ownerId, meal.catalogueMealId);
     });
     let result;
     if (args.sharedIngredientKeys !== undefined) {
@@ -260,15 +249,7 @@ export const list = query({
           continue;
         if (
           ownerId &&
-          !(await ctx.db
-            .query("recipes")
-            .withIndex("by_owner_and_catalogue_meal_and_saved_at", (q) =>
-              q
-                .eq("ownerId", ownerId)
-                .eq("source.catalogueMealId", meal.catalogueMealId)
-                .gt("savedAt", 0),
-            )
-            .first())
+          !(await hasCatalogueBookmark(ctx, ownerId, meal.catalogueMealId))
         )
           continue;
         matching.push(meal);

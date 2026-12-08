@@ -175,6 +175,12 @@ async function cleanUserData(ctx: MutationCtx, ownerId: Id<"users">) {
         .withIndex("by_owner_and_updated_at", (q) => q.eq("ownerId", ownerId)),
     () =>
       ctx.db
+        .query("catalogueBookmarks")
+        .withIndex("by_owner_and_catalogue_meal", (q) =>
+          q.eq("ownerId", ownerId),
+        ),
+    () =>
+      ctx.db
         .query("recipes")
         .withIndex("by_owner_and_updated_at", (q) => q.eq("ownerId", ownerId)),
     () =>

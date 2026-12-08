@@ -143,27 +143,17 @@ export async function getPlanningCandidates(
   const signals = await getMealSelectionSignals(ctx, ownerId);
   const allergies = await effectiveAllergies(ctx, ownerId);
   const byKey = new Map<string, PlanCandidate>();
-  // Private saved catalogue revisions and already-shared manual recipes may
-  // contribute candidates. Imports remain manual-only in either space.
-  const recipes =
-    ownerId === actorId
-      ? await ctx.db
-          .query("recipes")
-          .withIndex("by_owner_and_saved_at", (q) =>
-            q.eq("ownerId", actorId).gt("savedAt", 0),
-          )
-          .order("desc")
-          .take(maximumPersonalPlanCandidates)
-      : await ctx.db
-          .query("recipes")
-          .withIndex("by_owner_and_updated_at", (q) => q.eq("ownerId", ownerId))
-          .order("desc")
-          .take(maximumPersonalPlanCandidates);
+  // Catalogue bookmarks always contribute the current public revision below.
+  // Existing plan slots still reference their original immutable snapshots.
+  const recipes = await ctx.db
+    .query("recipes")
+    .withIndex("by_owner_and_source_and_saved_at", (q) => {
+      const source = q.eq("ownerId", ownerId).eq("source.type", "manual");
+      return ownerId === actorId ? source.gt("savedAt", 0) : source;
+    })
+    .order("desc")
+    .take(maximumPersonalPlanCandidates);
   for (const recipe of recipes) {
-    // Imports are manual choices only, including snapshots explicitly shared into a plan.
-    if (recipe.source.type === "import") continue;
-    // Use the current public revision for catalogue meals, not a member's edited copy.
-    if (ownerId !== actorId && recipe.source.type === "catalogue") continue;
     if (!isAllergyEligible(recipeAllergyEvidence(recipe), allergies)) continue;
     const candidate = await planCandidateFromRecipe(ctx, recipe);
     if (!byKey.has(candidate.key)) byKey.set(candidate.key, candidate);

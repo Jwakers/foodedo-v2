@@ -46,11 +46,14 @@ import {
   type RecipeSource,
   RecipeValidationError,
 } from "../src/lib/domain/recipes";
-import {
-  getSavedCatalogueRecipes,
-  getOrCreateCatalogueRecipe,
-} from "./lib/catalogueRecipes";
+import { getOrCreateCatalogueRecipe } from "./lib/catalogueRecipes";
 import { getCatalogueMeal } from "./lib/catalogue";
+import {
+  bookmarkRollout,
+  catalogueLibraryMemberships,
+  removeCatalogueBookmark,
+  upsertCatalogueBookmark,
+} from "./lib/catalogueBookmarks";
 import { culinaryContentChanged } from "../src/lib/domain/catalogue-generation";
 
 export const create = mutation({
@@ -132,12 +135,21 @@ export const setCatalogueMealSaved = mutation({
         null
       )
         throw new ConvexError("This recipe can’t be saved right now.");
-      await getOrCreateCatalogueRecipe(ctx, {
-        ownerId,
-        catalogueMealId,
-        catalogueVersion,
-        saveToLibrary: true,
-      });
+      if ((await bookmarkRollout(ctx))?.mode === "bookmarks") {
+        await upsertCatalogueBookmark(
+          ctx,
+          ownerId,
+          catalogueMealId,
+          Date.now(),
+        );
+      } else {
+        await getOrCreateCatalogueRecipe(ctx, {
+          ownerId,
+          catalogueMealId,
+          catalogueVersion,
+          saveToLibrary: true,
+        });
+      }
       if (supportsSaveConfirmation) {
         const user = await ctx.db.get(ownerId);
         showSavedConfirmation = !retiredIntroductionIds(
@@ -151,17 +163,8 @@ export const setCatalogueMealSaved = mutation({
           : []),
       ]);
     } else {
-      const recipes = await ctx.db
-        .query("recipes")
-        .withIndex("by_owner_and_catalogue_meal_and_saved_at", (q) =>
-          q
-            .eq("ownerId", ownerId)
-            .eq("source.catalogueMealId", catalogueMealId)
-            .gt("savedAt", 0),
-        )
-        .collect();
-      for (const recipe of recipes)
-        await removeRecipeFromLibrary(ctx, ownerId, recipe);
+      if (await removeCatalogueBookmark(ctx, ownerId, catalogueMealId))
+        await retireIntroductions(ctx, ownerId, ["recipes"]);
     }
     return { showSavedConfirmation };
   },
@@ -210,6 +213,8 @@ async function removeRecipeFromLibrary(
   // before onboarding flags existed. Do not reintroduce the hint afterward.
   if (recipe.source.type === "catalogue") {
     await retireIntroductions(ctx, ownerId, ["recipes"]);
+    await removeCatalogueBookmark(ctx, ownerId, recipe.source.catalogueMealId);
+    return;
   }
 
   // Library membership is independent of pinned plan/list snapshots. Retaining the
@@ -338,25 +343,12 @@ export const listSavedCatalogueMeals = query({
   returns: v.array(
     v.object({
       catalogueMealId: v.string(),
-      recipeId: v.id("recipes"),
+      recipeId: v.optional(v.id("recipes")),
     }),
   ),
   handler: async (ctx) => {
     const ownerId = await requireUserId(ctx);
-    const recipes = await getSavedCatalogueRecipes(ctx, ownerId);
-
-    const seen = new Set<string>();
-    return recipes.flatMap((recipe) => {
-      if (recipe.source.type !== "catalogue") return [];
-      if (seen.has(recipe.source.catalogueMealId)) return [];
-      seen.add(recipe.source.catalogueMealId);
-      return [
-        {
-          catalogueMealId: recipe.source.catalogueMealId,
-          recipeId: recipe._id,
-        },
-      ];
-    });
+    return await catalogueLibraryMemberships(ctx, ownerId);
   },
 });
 

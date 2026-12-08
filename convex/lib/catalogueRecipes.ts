@@ -1,12 +1,12 @@
-import { RECIPE_LIMITS } from "../../src/lib/domain/recipes";
 import { personalRecipeBrowseKeys } from "./recipeListing";
 import {
   prepareRecipeContent,
   RecipeValidationError,
 } from "../../src/lib/domain/recipes";
 import type { Id } from "../_generated/dataModel";
-import type { QueryCtx, MutationCtx } from "../_generated/server";
+import type { MutationCtx } from "../_generated/server";
 import { getCatalogueMeal } from "./catalogue";
+import { upsertCatalogueBookmark } from "./catalogueBookmarks";
 
 export async function getOrCreateCatalogueRecipe(
   ctx: MutationCtx,
@@ -33,6 +33,10 @@ export async function getOrCreateCatalogueRecipe(
   }
 
   if (saveToLibrary) {
+    const userId = ctx.db.normalizeId("users", ownerId);
+    if (!userId)
+      throw new Error("Catalogue bookmarks belong to individual accounts.");
+    await upsertCatalogueBookmark(ctx, userId, catalogueMealId, Date.now());
     const savedForIdentity = await ctx.db
       .query("recipes")
       .withIndex("by_owner_and_catalogue_source", (q) =>
@@ -126,22 +130,4 @@ export async function getOrCreateCatalogueRecipe(
   });
 
   return { recipeId, created: true } as const;
-}
-
-/** Imported/manual recipes must not consume the catalogue-membership read budget. */
-export async function getSavedCatalogueRecipes(
-  ctx: QueryCtx | MutationCtx,
-  ownerId: Id<"users">,
-) {
-  const recipes = await ctx.db
-    .query("recipes")
-    .withIndex("by_owner_and_source_and_saved_at", (q) =>
-      q.eq("ownerId", ownerId).eq("source.type", "catalogue").gt("savedAt", 0),
-    )
-    .take(RECIPE_LIMITS.catalogueMeals + 1);
-  if (recipes.length > RECIPE_LIMITS.catalogueMeals)
-    throw new Error(
-      "Saved catalogue state exceeds the supported catalogue size.",
-    );
-  return recipes;
 }

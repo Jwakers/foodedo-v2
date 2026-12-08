@@ -1,4 +1,4 @@
-import { getSavedCatalogueRecipes } from "./catalogueRecipes";
+import { catalogueLibraryMemberships } from "./catalogueBookmarks";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { requireUserId } from "./auth";
@@ -32,18 +32,29 @@ export async function getMealSelectionSignals(
     : [actorId];
   const savedByMember = await Promise.all(
     members.map(async (userId) => {
-      if (householdId) {
-        // Read catalogue saves directly so private imports cannot crowd out
-        // older favourites or expose their contents to the shared adapter.
-        return await getSavedCatalogueRecipes(ctx, userId);
-      }
-      return await ctx.db
-        .query("recipes")
-        .withIndex("by_owner_and_saved_at", (q) =>
-          q.eq("ownerId", userId).gt("savedAt", 0),
-        )
-        .order("desc")
-        .take(maximumSavedRecipesPerMember);
+      const catalogue = await catalogueLibraryMemberships(ctx, userId);
+      const personal = householdId
+        ? []
+        : (
+            await Promise.all(
+              (["manual", "import"] as const).map((type) =>
+                ctx.db
+                  .query("recipes")
+                  .withIndex("by_owner_and_source_and_saved_at", (q) =>
+                    q
+                      .eq("ownerId", userId)
+                      .eq("source.type", type)
+                      .gt("savedAt", 0),
+                  )
+                  .order("desc")
+                  .take(maximumSavedRecipesPerMember),
+              ),
+            )
+          ).flat();
+      return new Set([
+        ...catalogue.map((row) => `catalogue:${row.catalogueMealId}`),
+        ...personal.map(recipeSelectionKey),
+      ]);
     }),
   );
   const signals = new Map<
@@ -58,15 +69,7 @@ export async function getMealSelectionSignals(
     }
     return entry;
   };
-  savedByMember.forEach((recipes, index) => {
-    const keys = new Set(
-      recipes.flatMap((recipe) =>
-        // Shared planning may use catalogue preferences, never reveal a private import.
-        householdId && recipe.source.type !== "catalogue"
-          ? []
-          : [recipeSelectionKey(recipe)],
-      ),
-    );
+  savedByMember.forEach((keys, index) => {
     for (const key of keys) {
       const signal = get(key);
       signal.isSaved = true;

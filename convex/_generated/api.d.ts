@@ -11,6 +11,7 @@
 import type * as allergies from "../allergies.js";
 import type * as catalogue from "../catalogue.js";
 import type * as catalogueAdmin from "../catalogueAdmin.js";
+import type * as catalogueBookmarkMigration from "../catalogueBookmarkMigration.js";
 import type * as catalogueGenerationActions from "../catalogueGenerationActions.js";
 import type * as catalogueIngredientLinkActions from "../catalogueIngredientLinkActions.js";
 import type * as catalogueIngredientLinks from "../catalogueIngredientLinks.js";
@@ -23,6 +24,7 @@ import type * as lib_activePlan from "../lib/activePlan.js";
 import type * as lib_allergies from "../lib/allergies.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_catalogue from "../lib/catalogue.js";
+import type * as lib_catalogueBookmarks from "../lib/catalogueBookmarks.js";
 import type * as lib_catalogueCuisines from "../lib/catalogueCuisines.js";
 import type * as lib_catalogueGeneration_catalogue from "../lib/catalogueGeneration/catalogue.js";
 import type * as lib_catalogueGeneration_config from "../lib/catalogueGeneration/config.js";
@@ -96,6 +98,7 @@ declare const fullApi: ApiFromModules<{
   allergies: typeof allergies;
   catalogue: typeof catalogue;
   catalogueAdmin: typeof catalogueAdmin;
+  catalogueBookmarkMigration: typeof catalogueBookmarkMigration;
   catalogueGenerationActions: typeof catalogueGenerationActions;
   catalogueIngredientLinkActions: typeof catalogueIngredientLinkActions;
   catalogueIngredientLinks: typeof catalogueIngredientLinks;
@@ -108,6 +111,7 @@ declare const fullApi: ApiFromModules<{
   "lib/allergies": typeof lib_allergies;
   "lib/auth": typeof lib_auth;
   "lib/catalogue": typeof lib_catalogue;
+  "lib/catalogueBookmarks": typeof lib_catalogueBookmarks;
   "lib/catalogueCuisines": typeof lib_catalogueCuisines;
   "lib/catalogueGeneration/catalogue": typeof lib_catalogueGeneration_catalogue;
   "lib/catalogueGeneration/config": typeof lib_catalogueGeneration_config;

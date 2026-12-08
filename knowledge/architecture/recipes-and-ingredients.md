@@ -5,11 +5,11 @@ Recipes are the durable food unit used by Decide, Plan, Shop, Cook, and Remember
 ## Content boundaries
 
 - A `CatalogueMeal` is versioned Foodedo product content available equally to guests and accounts. Its stable internal ID is separate from its unique, human-readable catalogue URL slug.
-- A `Recipe` is a private, mutable snapshot owned by an authenticated account.
+- A `Recipe` stores private imported/manual content or a version-pinned planning snapshot owned by an account or household. Catalogue snapshots are retained for planning integrity and are not an editing feature.
 - Plans may create a private snapshot for referential integrity without presenting it as explicitly saved.
-- Saving catalogue content creates or reuses a personal recipe, records `savedAt`, and preserves its source. Plans and history reference the personal recipe, so later catalogue changes cannot silently alter them.
+- Saving catalogue content is membership by stable catalogue identity in `catalogueBookmarks`. Saved reads and future planning use the current published revision. Plans and history retain their original version-pinned recipe snapshots.
 - **Save recipe / the heart** toggles catalogue membership in Saved. This is the app's favouriting action; it does not create a separate preference record.
-- The authenticated planning candidate pool prefers eligible recipes in **My recipes**—regardless of whether they were created manually or saved from shared content—before using standard catalogue meals as fallback. Later scoring may add favourites, cooking history, recency, context, and explicit preferences without changing plan storage.
+- The authenticated planning candidate pool prefers saved catalogue identities and eligible private manual recipes; catalogue choices use the current public revision. Imported recipes remain explicit manual choices. Later scoring may add favourites, cooking history, recency, context, and explicit preferences without changing plan storage.
 - Future public publishing is a separate concern. Do not represent it with a nullable owner or an `isPublic` flag on a personal recipe.
 
 ## Catalogue lifecycle
@@ -20,7 +20,7 @@ The standard catalogue is public, non-personal Convex content. Each stable meal 
 
 Shared detail and Cook routes are static client shells at `/recipes/view?slug=…` and `/recipes/cook?slug=…`. They resolve content from Convex after hydration, so the Capacitor bundle does not embed catalogue data. Public web discovery uses separate web-only routes at `/recipes` and `/recipes/[slug]`, within the shared product interface. Recipe pages prebuild and revalidate every 24 hours; unbuilt slugs generate on demand from a direct published-slug lookup. Directory output and its shared published-list cache refresh every 30 minutes. The combined web sitemap refreshes every 60 seconds for the blog and reads that same catalogue list cache. Native routes and fetching remain unchanged. See [Public recipes](../../docs/public-recipes.md). See [technical-spec.md](../../docs/technical-spec.md) and [ADR 0002](../decisions/0002-nextjs-web-capacitor-runtime.md).
 
-Generation creates an administrator-private candidate in `catalogueProposals`, never a public meal. The manual editorial workflow validates and reviews the recipe, generates an image after text approval, and requires separate image approval before publishing one immutable catalogue revision. Admin access uses a server-side Clerk subject allowlist. Analysis metadata and operational runs live separately from catalogue and personal recipes; see [catalogue generation](../../docs/catalogue-generation.md). Guests can read published standard revisions without authentication; premium delivery remains a separate, server-entitled concern. Saving still resolves the trusted published revision on the server and creates a personal snapshot, so the client contract and provenance model can remain stable when storage moves.
+Generation creates an administrator-private candidate in `catalogueProposals`, never a public meal. The manual editorial workflow validates and reviews the recipe, generates an image after text approval, and requires separate image approval before publishing one immutable catalogue revision. Admin access uses a server-side Clerk subject allowlist. Analysis metadata and operational runs live separately from catalogue and personal recipes; see [catalogue generation](../../docs/catalogue-generation.md). Guests can read published standard revisions without authentication; premium delivery remains a separate, server-entitled concern. Heart saves validate the trusted catalogue revision on the server and, after migration cutover, write only a bookmark. The older snapshot-returning save API remains a compatibility adapter; new plan creation still obtains an exact-version snapshot.
 
 ## Ingredient lines
 
@@ -148,7 +148,7 @@ Foundation already implemented:
 - Manual provenance plus the versioned `CatalogueMeal` contract.
 - Create, read, and paginated-list operations that derive ownership from verified auth.
 - Public database-backed, independently versioned catalogue meals and storage-backed images rendered equally for guests and accounts.
-- An authenticated, retry-safe save that resolves trusted catalogue content on the server, creates or reuses a private snapshot, and explicitly adds it to the user's library.
+- An authenticated, retry-safe save that resolves trusted catalogue content on the server, records catalogue bookmark membership while preserving exact-version planning snapshots.
 - Guest Home “Ideas for your week” carousel using temporary first-six catalogue selection (smarter ranking deferred post-MVP).
 - Authenticated URL/text recipe import with resumable jobs, whole-recipe AI normalization/correction, bounded recovery, private editable incomplete drafts, metadata review, and personal detail/Cook routes.
 
@@ -174,6 +174,8 @@ Catalogue revisions and private snapshots preserve this field. Backfill only pub
 
 Public recipe views retain the version-1 compiled mapping origin `deterministic` for compatibility with existing native clients. Authored provenance remains in stored mappings and explicit ingredient uses; public views preserve the validated reference ranges and quantities.
 
-### Agreed follow-up: catalogue bookmarks
+### Catalogue bookmark rollout
 
-The next planned change is to make saving a catalogue recipe a bookmark that receives catalogue corrections. Meal plans retain their selected recipe versions so instructions, quantities and shopping lists stay consistent. Personal catalogue copies and customisation remain deferred until editing is offered. Existing saved membership and planning snapshots need a compatible transition; this Cook highlighting change does not perform that migration.
+`catalogueBookmarks` stores only account ownership, stable catalogue identity and save time. The additive bridge reads both bookmarks and legacy catalogue `savedAt` memberships and dual-writes saves. A checkpointed, internal migration copies legacy memberships without editing recipe snapshots, plan slots or shopping data. Cutover to bookmark-only heart writes is gated on migration completion. Unsaving clears both representations atomically, preventing migration from resurrecting a removed favourite. Account deletion also removes bookmarks. Rollback uses bridge mode, whose readers retain bookmark-only saves.
+
+The existing Saved UI already resolves live catalogue content and its optimistic heart protocol remains unchanged. `listSavedCatalogueMeals.recipeId` is optional compatibility metadata, never bookmark identity. Existing private recipe links remain pinned; new planning resolves catalogue bookmarks to current public versions. Personal catalogue customisation remains deferred. See [the migration runbook](../../docs/operations/catalogue-bookmark-migration.md).

@@ -282,6 +282,19 @@ export default defineSchema({
       "source.catalogueMealId",
       "source.catalogueVersion",
     ]),
+  catalogueBookmarks: defineTable({
+    ownerId: v.id("users"),
+    catalogueMealId: v.string(),
+    savedAt: v.number(),
+  }).index("by_owner_and_catalogue_meal", ["ownerId", "catalogueMealId"]),
+  catalogueBookmarkRollouts: defineTable({
+    key: v.literal("catalogue-bookmarks-v1"),
+    mode: v.union(v.literal("bridge"), v.literal("bookmarks")),
+    cursor: v.union(v.string(), v.null()),
+    complete: v.boolean(),
+    scanned: v.number(),
+    created: v.number(),
+  }).index("by_key", ["key"]),
   recipeImports: defineTable({
     ownerId: v.id("users"),
     clientRequestId: v.string(),

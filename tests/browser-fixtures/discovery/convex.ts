@@ -147,10 +147,14 @@ type OptimisticUpdate = (store: OptimisticLocalStore, args: SaveArgs) => void;
 const pending: { args: SaveArgs; update?: OptimisticUpdate }[] = [];
 let mutationQueue = Promise.resolve();
 function optimisticSavedRecipes() {
-  let value = savedIds().map((id) => ({
-    catalogueMealId: id,
-    recipeId: `saved-${id}`,
-  }));
+  let value: { catalogueMealId: string; recipeId?: string }[] = savedIds().map(
+    (id) => ({
+      catalogueMealId: id,
+      ...(new URLSearchParams(location.search).has("bookmarks")
+        ? {}
+        : { recipeId: `saved-${id}` }),
+    }),
+  );
   const store = {
     getQuery: () => value,
     setQuery: (_query: unknown, _args: unknown, next: typeof value) => {
