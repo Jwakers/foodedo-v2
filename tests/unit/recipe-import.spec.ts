@@ -78,6 +78,7 @@ function recipeFor(source: RecipeSourceCandidate): ImportedRecipe {
       {
         sourceIds: [id("1 large Red Pepper")],
         name: "large red pepper (capsicum / bell pepper)",
+        id: "ingredient-1",
         amount: {
           kind: "exact",
           value: 1,
@@ -94,6 +95,7 @@ function recipeFor(source: RecipeSourceCandidate): ImportedRecipe {
     steps: [
       {
         sourceIds: [id("Dice and serve")],
+        ingredientUses: [],
         text: "Dice and serve.",
         timerCues: [],
         group: null,

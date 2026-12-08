@@ -12,6 +12,7 @@ import {
 import { z } from "zod";
 import { PROTEIN_CATEGORIES } from "../../../src/lib/domain/recipes";
 import { timerCuesSchema } from "../recipeTimers";
+import { ingredientUsesSchema } from "../recipeIngredientUses";
 import { ImportFailure, invalidModelOutput } from "./contracts";
 import { amountSchema } from "./measurements";
 
@@ -74,6 +75,7 @@ export const importedRecipeSchema = z.object({
       z.object({
         sourceIds: refs,
         name: z.string().min(1).max(160),
+        id: z.string().regex(/^ingredient-[1-9]\d*$/),
         amount: amountSchema,
         note: z.string().max(240).nullable(),
         group: z.string().max(120).nullable(),
@@ -95,6 +97,7 @@ export const importedRecipeSchema = z.object({
         sourceIds: refs,
         text: z.string().min(1).max(2000),
         timerCues: timerCuesSchema,
+        ingredientUses: ingredientUsesSchema,
         group: z.string().max(120).nullable(),
         noteRefs: z.array(z.string().regex(/^note-\d+$/)).max(12),
       }),

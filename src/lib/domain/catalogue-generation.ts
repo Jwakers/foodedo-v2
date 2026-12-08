@@ -1,6 +1,7 @@
 import { prepareRecipeContent, type RecipeContent } from "./recipes";
 import { canScaleIngredientQuantity } from "./ingredient-scaling";
 import { CUISINES, normaliseCuisines } from "./cuisines";
+import { AuthoredIngredientUseError } from "./authored-ingredient-uses";
 
 export type EditorialTags = {
   cuisines: string[];
@@ -153,7 +154,18 @@ export function validateGeneratedRecipe(
   input: RecipeContent,
   meals: AnalysisMeal[] = [],
 ) {
-  const content = prepareRecipeContent(input);
+  let content: RecipeContent;
+  try {
+    content = prepareRecipeContent(input);
+  } catch (error) {
+    if (!(error instanceof AuthoredIngredientUseError)) throw error;
+    return {
+      content: input,
+      findings: [
+        { area: "ingredient_uses", message: error.message, blocking: true },
+      ],
+    };
+  }
   content.servingScaling = content.ingredients.every((line) =>
     canScaleIngredientQuantity(line.quantity),
   )

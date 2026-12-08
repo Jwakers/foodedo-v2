@@ -42,6 +42,7 @@ const normalized = importedRecipeSchema.parse({
     {
       sourceIds: [],
       name: "carrots",
+      id: "ingredient-1",
       amount: {
         kind: "exact",
         value: 2,
@@ -58,6 +59,7 @@ const normalized = importedRecipeSchema.parse({
   steps: [
     {
       sourceIds: [],
+      ingredientUses: [],
       text: "Simmer for 20 minutes.",
       timerCues: [],
       group: null,

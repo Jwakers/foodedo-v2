@@ -82,6 +82,7 @@ export type RecipeStep = {
   sourceText?: string;
   noteRefs?: string[];
   ingredientMapping?: StepIngredientMapping;
+  ingredientUses?: import("./step-ingredient-references").AuthoredIngredientUse[];
 };
 
 export type RecipeNote = {
@@ -473,6 +474,9 @@ function prepareSteps(steps: RecipeStep[], minimum = 1): RecipeStep[] {
       ...(step.noteRefs === undefined
         ? {}
         : { noteRefs: prepareNoteRefs(step.noteRefs) }),
+      ...(step.ingredientUses === undefined
+        ? {}
+        : { ingredientUses: step.ingredientUses.map((use) => ({ ...use })) }),
     };
   });
   uniqueValues(

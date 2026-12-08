@@ -1,8 +1,12 @@
-# Recipe import: Foodedo normalization (v12)
+# Recipe import: Foodedo normalization (v17)
 
 ## Goal and boundaries
 
 Imports create clear, useful Foodedo recipes, not exact publisher transcriptions. URL and pasted-text inputs use the same typed AI-first normalization contract. JSON-LD is supporting evidence and never bypasses AI. Existing recipes, catalogue meals, planning and shopping contracts are not migrated.
+
+## Authored Cook ingredient links (normalization v17)
+
+Every new AI method step includes an explicit `ingredientUses` list. Stable ingredient IDs survive correction row insertions and deletions; exact quoted mentions are validated and converted to character ranges in code. The correction reviewer checks omitted mentions and component-specific identity. Invalid links use the existing shared recovery allowance and cannot silently fall back to guessed mappings. Existing imports are unchanged. See [ingredient mapping](../knowledge/architecture/recipes-and-ingredients.md#method-step-ingredient-mapping).
 
 ## Processing
 

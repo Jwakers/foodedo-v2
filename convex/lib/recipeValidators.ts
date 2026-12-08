@@ -51,10 +51,24 @@ const servingTextAmountsValidator = v.array(
   v.object({ start: v.number(), end: v.number(), quantity: v.number() }),
 );
 
+export const authoredIngredientUseValidator = v.object({
+  ingredientId: v.string(),
+  quote: v.string(),
+  occurrence: v.number(),
+  usage: v.union(
+    v.literal("whole"),
+    v.literal("recipe_total"),
+    v.literal("remaining"),
+    v.literal("optional"),
+    v.literal("instruction_amount"),
+  ),
+  optional: v.boolean(),
+});
+
 export const stepIngredientMappingValidator = v.object({
   version: v.literal(1),
   inputSignature: v.string(),
-  origin: v.literal("deterministic"),
+  origin: v.union(v.literal("deterministic"), v.literal("authored")),
   hasFixedAmounts: v.optional(v.boolean()),
   hasUnscalableAmounts: v.optional(v.boolean()),
   servingAmounts: v.optional(servingTextAmountsValidator),
@@ -102,6 +116,7 @@ export const recipeStepValidator = v.object({
   sourceText: v.optional(v.string()),
   noteRefs: v.optional(v.array(v.string())),
   ingredientMapping: v.optional(stepIngredientMappingValidator),
+  ingredientUses: v.optional(v.array(authoredIngredientUseValidator)),
 });
 
 export const recipeNoteValidator = v.object({

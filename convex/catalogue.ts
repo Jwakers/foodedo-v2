@@ -4,6 +4,7 @@ import {
   hasCurrentIngredientMappings,
 } from "../src/lib/domain/step-ingredients";
 import schema from "./schema";
+import { recipeFingerprint } from "../src/lib/domain/catalogue-generation";
 import type { Doc } from "./_generated/dataModel";
 import {
   validateIngredientListingFilters,
@@ -331,6 +332,10 @@ export const backfillIngredientMappings = internalMutation({
         .withIndex("by_meal", (q) => q.eq("mealId", meal._id))
         .unique();
       if (previous) {
+        if (
+          previous.authoredSourceFingerprint === (await recipeFingerprint(meal))
+        )
+          continue;
         const mappings = new Map(
           previous.steps.map((step) => [step.id, step.ingredientMapping]),
         );
@@ -347,7 +352,14 @@ export const backfillIngredientMappings = internalMutation({
         id: step.id,
         ingredientMapping: step.ingredientMapping!,
       }));
-      if (previous) await ctx.db.patch(previous._id, { steps });
+      if (previous)
+        await ctx.db.patch(previous._id, {
+          steps,
+          authoredSourceFingerprint: undefined,
+          authoringVersion: undefined,
+          authoringModel: undefined,
+          reviewedAt: undefined,
+        });
       else
         await ctx.db.insert("catalogueIngredientMappings", {
           mealId: meal._id,

@@ -1,4 +1,6 @@
 import { recipeSelectionKey } from "./lib/mealSelection";
+import { invalidateEditedIngredientUses } from "../src/lib/domain/authored-ingredient-uses";
+import { clientRecipeSteps } from "./lib/clientRecipeSteps";
 import { stream } from "convex-helpers/server/stream";
 import { withStepIngredientMappings } from "../src/lib/domain/step-ingredients";
 import schema from "./schema";
@@ -283,7 +285,9 @@ export const updateImported = mutation({
     ) {
       return null;
     }
-    const content = prepareRecipeOrThrow(input);
+    const content = prepareRecipeOrThrow(
+      invalidateEditedIngredientUses(recipe, input),
+    );
     // The editor does not expose inferred cuisines. Retain them for cosmetic
     // edits, but invalidate them when the dish's cooking content changes.
     const cuisines =
@@ -511,7 +515,7 @@ async function toRecipeView(ctx: QueryCtx, recipe: Doc<"recipes">) {
       ? {}
       : { description: recipe.description }),
     ingredients: recipe.ingredients,
-    steps: enriched.steps,
+    steps: clientRecipeSteps(enriched.steps),
     ...(recipe.servings === undefined ? {} : { servings: recipe.servings }),
     ...(recipe.minimumServings === undefined
       ? {}

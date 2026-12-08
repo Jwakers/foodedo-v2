@@ -1,4 +1,14 @@
 import type { ServingTextAmount } from "./step-ingredient-amounts";
+
+/** Recipe content authored with the method. Occurrences are one-based exact
+ * phrase matches; code, never a model, calculates character offsets. */
+export type AuthoredIngredientUse = {
+  ingredientId: string;
+  quote: string;
+  occurrence: number;
+  usage: StepIngredientReference["usage"];
+  optional: boolean;
+};
 /** Stored Cook enrichment. The UI highlights supplied references without matching prose. */
 export type StepIngredientReference = {
   start: number;
@@ -14,7 +24,7 @@ export type StepIngredientReference = {
 export type StepIngredientMapping = {
   version: 1;
   inputSignature: string;
-  origin: "deterministic";
+  origin: "deterministic" | "authored";
   status: "complete" | "partial";
   /** Fixed amounts in prose/notes, independent of the bounded display references. */
   hasFixedAmounts?: boolean;
@@ -70,7 +80,7 @@ export function validStepIngredientReferences(
   const ends = new Set(words.map((word) => word.end));
   return (
     mapping?.version === 1 &&
-    mapping.origin === "deterministic" &&
+    (mapping.origin === "deterministic" || mapping.origin === "authored") &&
     (mapping.status === "complete" || mapping.status === "partial") &&
     (mapping.hasFixedAmounts === undefined ||
       typeof mapping.hasFixedAmounts === "boolean") &&

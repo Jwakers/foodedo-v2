@@ -1,4 +1,5 @@
 import { requireFeature } from "./lib/entitlements";
+import { invalidateEditedIngredientUses } from "../src/lib/domain/authored-ingredient-uses";
 import {
   activeImportAttempts,
   assertImportedRecipeCapacity,
@@ -369,7 +370,9 @@ export const updateDraft = mutation({
   returns: v.number(),
   handler: async (ctx, args) => {
     const job = await ownedDraft(ctx, args);
-    const recipe = prepareRecipeDraft(args.recipe);
+    const recipe = prepareRecipeDraft(
+      invalidateEditedIngredientUses(job.draft!.recipe, args.recipe),
+    );
     if (
       args.resolvedIssueIndexes.some(
         (index) =>

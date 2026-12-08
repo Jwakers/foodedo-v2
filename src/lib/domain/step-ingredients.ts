@@ -1,4 +1,8 @@
 import { INGREDIENT_NAMES } from "./ingredient-names";
+import {
+  authoredIngredientReferences,
+  AuthoredIngredientUseError,
+} from "./authored-ingredient-uses";
 import type { RecipeIngredientLine, RecipeStep } from "./recipes";
 
 import {
@@ -262,11 +266,13 @@ function recipeSignature(recipe: MappingRecipe) {
       ],
     ),
     // Other steps affect whether this is a divided/repeated ingredient use.
-    recipe.steps.map(({ id, text, group, noteRefs }) => [
+    recipe.steps.map(({ id, text, group, noteRefs, ingredientUses }) => [
       id,
       text,
       group,
       noteRefs,
+      // Preserve existing legacy signatures when the optional field is absent.
+      ...(ingredientUses === undefined ? [] : [ingredientUses]),
     ]),
     recipe.notes?.map(({ id, text }) => [id, text]),
   ]);
@@ -525,28 +531,85 @@ export function enrichStepIngredients<T extends MappingRecipe>(recipe: T): T {
       ...servingTextAmounts(line.note ?? ""),
     })),
   ];
-  const mappedSteps = recipe.steps.map((step, stepIndex) => ({
-    ...step,
-    ingredientMapping: {
-      ...mapStep(
-        candidates,
-        step,
-        signature,
-        (step.noteRefs ?? []).flatMap((id) =>
-          notes.has(id) ? [notes.get(id)!] : [],
-        ),
-        fixedIngredientNotes,
-        supporting.some((entry) => !entry.complete),
+  const ingredientIds = new Set(recipe.ingredients.map((line) => line.id));
+  let authoredCount = 0;
+  const mappedSteps = recipe.steps.map((step, stepIndex) => {
+    const authored =
+      step.ingredientUses === undefined
+        ? undefined
+        : authoredIngredientReferences(
+            step.text,
+            step.ingredientUses,
+            ingredientIds,
+          );
+    authoredCount += authored?.length ?? 0;
+    if (authoredCount > maximumRecipeReferences)
+      throw new AuthoredIngredientUseError(
+        "Too many authored ingredient uses in this recipe.",
+      );
+    const mapping = mapStep(
+      authored === undefined
+        ? candidates
+        : { linesByPhrase: new Map(), prefixes: new Set() },
+      step,
+      signature,
+      (step.noteRefs ?? []).flatMap((id) =>
+        notes.has(id) ? [notes.get(id)!] : [],
       ),
-      ...(stepIndex === 0
-        ? {
-            supportingAmounts: supporting
-              .filter((entry) => entry.amounts.length)
-              .map(({ kind, id, amounts }) => ({ kind, id, amounts })),
-          }
-        : {}),
-    },
-  }));
+      fixedIngredientNotes,
+      supporting.some((entry) => !entry.complete),
+    );
+    if (authored !== undefined) {
+      mapping.origin = "authored";
+      mapping.status = "complete";
+      mapping.references = authored;
+      for (const reference of authored) {
+        const sentence = ingredientSentenceAt(
+          step.text,
+          reference.start,
+          reference.end,
+        );
+        if (!hasExplicitIngredientAmountBefore(sentence.before, sentence.after))
+          continue;
+        mapping.hasFixedAmounts = true;
+        reference.usage = "instruction_amount";
+        const span = instructionServingAmount(sentence.before);
+        if (!span) {
+          mapping.hasUnscalableAmounts = true;
+          continue;
+        }
+        const offset = reference.start - sentence.before.length;
+        const absolute = {
+          ...span,
+          start: span.start + offset,
+          end: span.end + offset,
+        };
+        if (
+          !mapping.servingAmounts!.some(
+            (amount) => amount.start === absolute.start,
+          )
+        ) {
+          if (mapping.servingAmounts!.length < 64)
+            mapping.servingAmounts!.push(absolute);
+          else mapping.hasUnscalableAmounts = true;
+        }
+      }
+      mapping.servingAmounts!.sort((a, b) => a.start - b.start);
+    }
+    return {
+      ...step,
+      ingredientMapping: {
+        ...mapping,
+        ...(stepIndex === 0
+          ? {
+              supportingAmounts: supporting
+                .filter((entry) => entry.amounts.length)
+                .map(({ kind, id, amounts }) => ({ kind, id, amounts })),
+            }
+          : {}),
+      },
+    };
+  });
   let amountBudget = maximumRecipeReferences;
   let budget = maximumRecipeReferences;
   let truncated = false;
@@ -567,6 +630,10 @@ export function enrichStepIngredients<T extends MappingRecipe>(recipe: T): T {
       };
     else amountBudget -= amountCount;
     const count = Math.min(mapping.references.length, budget);
+    if (mapping.origin === "authored" && count !== mapping.references.length)
+      throw new AuthoredIngredientUseError(
+        "Recipe ingredient-reference limit would discard authored links.",
+      );
     budget -= count;
     if (count === mapping.references.length)
       return mapping === step.ingredientMapping
@@ -618,6 +685,8 @@ export function hasCurrentIngredientMappings(recipe: MappingRecipe) {
     referenceCount += mapping?.references.length ?? 0;
     return (
       validStepIngredientReferences(mapping, step.text, ids) &&
+      mapping.origin ===
+        (step.ingredientUses === undefined ? "deterministic" : "authored") &&
       typeof mapping.hasFixedAmounts === "boolean" &&
       typeof mapping.hasUnscalableAmounts === "boolean" &&
       Array.isArray(mapping.servingAmounts) &&

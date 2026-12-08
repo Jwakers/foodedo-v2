@@ -35,6 +35,7 @@ const imported = importedRecipeSchema.parse({
     {
       sourceIds: [],
       name: "carrots",
+      id: "ingredient-1",
       amount: {
         kind: "exact",
         value: 2,
@@ -51,6 +52,7 @@ const imported = importedRecipeSchema.parse({
   steps: [
     {
       sourceIds: [],
+      ingredientUses: [],
       text: "Simmer for 10–15 minutes, then rest for 30 seconds.",
       group: null,
       noteRefs: [],

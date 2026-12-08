@@ -5,6 +5,8 @@ import { recipeAllergyEvidence } from "../../src/lib/domain/allergies";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { recipeServingScaling } from "../../src/lib/domain/ingredient-scaling";
+import { recipeFingerprint } from "../../src/lib/domain/catalogue-generation";
+import { clientRecipeSteps } from "./clientRecipeSteps";
 import {
   hasCurrentIngredientMappings,
   withStepIngredientMappings,
@@ -135,20 +137,36 @@ async function enrichedCatalogueMeal(
   meal: Doc<"catalogueMeals">,
 ) {
   let enriched = meal;
-  if (!hasCurrentIngredientMappings(meal)) {
+  if (
+    meal.steps.every((step) => step.ingredientUses !== undefined) &&
+    hasCurrentIngredientMappings(meal)
+  )
+    return meal;
+  {
     const stored = await ctx.db
       .query("catalogueIngredientMappings")
       .withIndex("by_meal", (q) => q.eq("mealId", meal._id))
       .unique();
-    if (stored) {
-      const mappings = new Map(
-        stored.steps.map((step) => [step.id, step.ingredientMapping]),
-      );
+    const acceptedAuthored =
+      stored?.authoredSourceFingerprint !== undefined &&
+      stored.authoredSourceFingerprint === (await recipeFingerprint(meal)) &&
+      stored.steps.length === meal.steps.length &&
+      stored.steps.every((step) => step.ingredientUses !== undefined);
+    if (
+      stored &&
+      (acceptedAuthored ||
+        (!stored.authoredSourceFingerprint &&
+          !hasCurrentIngredientMappings(meal)))
+    ) {
+      const mappings = new Map(stored.steps.map((step) => [step.id, step]));
       enriched = {
         ...meal,
         steps: meal.steps.map((step) => ({
           ...step,
-          ingredientMapping: mappings.get(step.id),
+          ...(acceptedAuthored
+            ? { ingredientUses: mappings.get(step.id)?.ingredientUses }
+            : {}),
+          ingredientMapping: mappings.get(step.id)?.ingredientMapping,
         })),
       };
     }
@@ -165,7 +183,7 @@ export async function catalogueMealView(
   return {
     ...summary,
     ingredients: meal.ingredients,
-    steps: enriched.steps,
+    steps: clientRecipeSteps(enriched.steps),
     ...(meal.preheat === undefined ? {} : { preheat: meal.preheat }),
     ...(meal.notes === undefined ? {} : { notes: meal.notes }),
     servingScaling: recipeServingScaling(enriched),

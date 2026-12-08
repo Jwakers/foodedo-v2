@@ -10,7 +10,7 @@ const displayFractions: Record<string, number> = {
   "⅞": 7 / 8,
 };
 
-/** Interpret display counts only; this does not change scaling or stored amounts. */
+/** Interpret exact amounts without changing their stored expression. */
 export function parseDisplayQuantity(value: string): number | null {
   if (/^\d+(?:\.\d+)?$/.test(value)) return Number(value);
   const vulgar = value.match(/^(\d+)?\s*([¼½¾⅓⅔⅛⅜⅝⅞])$/);

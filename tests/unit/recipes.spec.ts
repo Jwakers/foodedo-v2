@@ -4,7 +4,32 @@ import {
   prepareCatalogue,
   RecipeValidationError,
 } from "../../src/lib/domain/recipes";
-import { scaleIngredientLine } from "../../src/lib/domain/ingredient-scaling";
+import {
+  scaleIngredientLine,
+  canScaleIngredientQuantity,
+} from "../../src/lib/domain/ingredient-scaling";
+
+test("exact ASCII fractions scale consistently with Unicode fractions", () => {
+  for (const [quantity, expected] of [
+    ["1/2", "1"],
+    ["1 1/2", "3"],
+    ["3/4", "1.5"],
+    ["⅛", "¼"],
+  ]) {
+    const line = {
+      id: "pepper",
+      name: "black pepper",
+      quantity,
+      unit: "tsp",
+      shoppingCategory: "pantry" as const,
+    };
+    expect(canScaleIngredientQuantity(quantity)).toBe(true);
+    expect(scaleIngredientLine(line, 4, 8).quantity).toBe(expected);
+    expect(line.quantity).toBe(quantity);
+  }
+  for (const quantity of ["1/0", "1-2", "1 × 400g", "a pinch", "some"])
+    expect(canScaleIngredientQuantity(quantity)).toBe(false);
+});
 
 const validRecipe = {
   title: "Tomato pasta",

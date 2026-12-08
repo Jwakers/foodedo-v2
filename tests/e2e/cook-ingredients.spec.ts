@@ -106,6 +106,42 @@ test("Cook keeps ambiguous spice amounts out of the confirmed list", async ({
   ).toHaveCount(0);
 });
 
+test("Cook renders authored short references and component-specific amounts after serving scaling", async ({
+  page,
+}) => {
+  await page.goto("https://cook.fixture/?authored=1");
+  await page.getByRole("button", { name: "I’m ready, start cooking" }).click();
+  await expect(page.locator("mark")).toHaveText(["sugar"]);
+  await page.getByRole("button", { name: "sugar", exact: true }).click();
+  await expect(page.getByRole("tooltip")).toContainText(
+    "10 g light brown sugar",
+  );
+  await expect(page.getByRole("tooltip")).toContainText("for the quick pickle");
+  await page.getByRole("button", { name: "Next step" }).click();
+  await expect(page.locator("mark")).toHaveText([
+    "panko",
+    "fish sauce",
+    "sugar",
+  ]);
+  await page.getByRole("button", { name: "fish sauce", exact: true }).click();
+  await expect(page.getByRole("tooltip")).toContainText("30 ml fish sauce");
+  await expect(page.getByRole("tooltip")).toContainText("for the meatballs");
+  await page.getByRole("button", { name: "Next step" }).click();
+  await expect(page.locator("mark")).toHaveText([
+    "fish sauce",
+    "lime juice",
+    "sugar",
+    "sugar",
+  ]);
+  await page.getByRole("button", { name: "fish sauce", exact: true }).click();
+  await expect(page.getByRole("tooltip")).toContainText("60 ml fish sauce");
+  await expect(page.getByRole("tooltip")).toContainText("for the dressing");
+  await page.getByRole("button", { name: "sugar", exact: true }).last().click();
+  await expect(page.getByRole("tooltip")).toContainText(
+    "40 g light brown sugar",
+  );
+});
+
 test("ingredient popovers show scaled quantities and dismiss without changing the step", async ({
   page,
 }, testInfo) => {

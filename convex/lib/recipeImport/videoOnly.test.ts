@@ -93,6 +93,7 @@ it("recovers written ingredients into a draft rather than recording video-only d
               {
                 sourceIds: ["B1"],
                 name: "rice flour",
+                id: "ingredient-1",
                 amount: {
                   kind: "exact",
                   value: 125,
@@ -108,6 +109,7 @@ it("recovers written ingredients into a draft rather than recording video-only d
               {
                 sourceIds: ["B1"],
                 name: "coconut cream",
+                id: "ingredient-2",
                 amount: {
                   kind: "exact",
                   value: 200,

@@ -44,11 +44,13 @@ const recipe = {
     {
       id: "one",
       text: "Boil the pasta for 10 minutes.",
+      ingredientUses: [],
       timerCues: [{ id: "pasta-timer", label: "Pasta", durationSeconds: 600 }],
     },
     {
       id: "two",
       text: "Simmer the lentils and serve with the pasta.",
+      ingredientUses: [],
       timerCues: [],
     },
   ],
@@ -84,6 +86,65 @@ const core = {
   ingredients: recipe.ingredients.map((line) => ({ ...line, note: undefined })),
   preheat: undefined,
 };
+
+test("invalid authored quotes go through the bounded repair path and valid links survive", async () => {
+  const roles: string[] = [];
+  const valid = {
+    ...recipe,
+    steps: recipe.steps.map((step, index) => ({
+      ...step,
+      ingredientUses: [
+        {
+          ingredientId: index === 0 ? "pasta" : "lentils",
+          quote: index === 0 ? "pasta" : "lentils",
+          occurrence: 1,
+          usage: "whole",
+          optional: false,
+        },
+      ],
+    })),
+  };
+  const invalid = {
+    ...valid,
+    steps: valid.steps.map((step, index) =>
+      index === 0
+        ? {
+            ...step,
+            ingredientUses: [
+              { ...step.ingredientUses[0], quote: "missing ingredient phrase" },
+            ],
+          }
+        : step,
+    ),
+  };
+  const result = await generateProposal(
+    fakeClient(
+      [
+        { recipe: invalid, tags },
+        { findings: [] },
+        { recipe: valid, tags, findings: [] },
+      ],
+      roles,
+    ),
+    [],
+    undefined,
+    "Tomato and lentil pasta",
+  );
+  expect(roles).toEqual(["authoring", "culinary_review", "targeted_repair"]);
+  expect(
+    validateGeneratedRecipe(result.content).content.steps[0].ingredientMapping,
+  ).toMatchObject({
+    origin: "authored",
+    references: [{ ingredientIds: ["pasta"], status: "resolved" }],
+  });
+});
+
+test("new AI steps require authored ingredient-use lists, including explicit empty lists", () => {
+  const missing = structuredClone(recipe);
+  Reflect.deleteProperty(missing.steps[0], "ingredientUses");
+  expect(recipeSchema.safeParse(missing).success).toBe(false);
+  expect(recipeSchema.safeParse(recipe).success).toBe(true);
+});
 test("deterministic distributions preserve unknowns and exact time boundaries", () => {
   expect([undefined, 0, 20, 21, 30, 31, 45, 46, 60, 61].map(timeBand)).toEqual([
     "unknown",
@@ -400,6 +461,7 @@ test("catalogue improvement honours a focused request and independently reviews 
       ...step,
       group: null,
       noteRefs: [],
+      ingredientUses: [],
       timerCues:
         index === 0
           ? [{ id: "pasta-timer", label: "Pasta", durationSeconds: 600 }]
@@ -472,6 +534,7 @@ test("improvement has one bounded repair and fails when safety findings remain",
       ...step,
       group: null,
       noteRefs: [],
+      ingredientUses: [],
       timerCues: [],
     })),
     notes: [],
@@ -570,7 +633,11 @@ test("new authoring and targeted repair retain authored timers", async () => {
   const roles: string[] = [];
   const missing = {
     ...recipe,
-    steps: recipe.steps.map((step) => ({ ...step, timerCues: [] })),
+    steps: recipe.steps.map((step) => ({
+      ...step,
+      ingredientUses: [],
+      timerCues: [],
+    })),
   };
   const result = await generateProposal(
     fakeClient(
@@ -651,6 +718,7 @@ test("AI authoring requires timer arrays and recipe validation rejects duplicate
       ...core,
       steps: core.steps.map((step) => ({
         ...step,
+        ingredientUses: [],
         timerCues: recipe.steps[0].timerCues,
       })),
     }),
@@ -661,6 +729,7 @@ const duplicateTimers = {
   ...recipe,
   steps: recipe.steps.map((step, index) => ({
     ...step,
+    ingredientUses: [],
     timerCues: [
       {
         id: "cook",
@@ -720,6 +789,7 @@ for (const repair of [false, true]) {
       ...core,
       steps: core.steps.map((step, index) => ({
         ...step,
+        ingredientUses: [],
         timerCues: index === 1 ? duplicateTimers.steps[1].timerCues : [],
       })),
     };
@@ -740,6 +810,7 @@ for (const repair of [false, true]) {
       ...revised,
       steps: revised.steps.map((step, index) => ({
         ...step,
+        ingredientUses: [],
         timerCues: index === 1 ? step.timerCues : [],
       })),
     };
@@ -808,6 +879,7 @@ test("regeneration preserves the existing timer owner when the model reuses its 
     ...core,
     steps: core.steps.map((step, index) => ({
       ...step,
+      ingredientUses: [],
       timerCues: index === 1 ? duplicateTimers.steps[1].timerCues : [],
     })),
   };

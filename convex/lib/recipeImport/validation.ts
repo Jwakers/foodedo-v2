@@ -119,8 +119,8 @@ export function toRecipeContent(
       ? { description: output.description!.trim() }
       : {}),
     proteinCategory: output.proteinCategory,
-    ingredients: output.ingredients.map((ingredient, index) => ({
-      id: `ingredient-${index + 1}`,
+    ingredients: output.ingredients.map((ingredient) => ({
+      id: ingredient.id,
       name: ingredient.name.trim(),
       shoppingCategory: ingredient.shoppingCategory,
       ...formatImportAmount(ingredient.amount),
@@ -133,10 +133,7 @@ export function toRecipeContent(
         : {}),
       ...(ingredient.noteRefs.length
         ? {
-            noteRefs: resolvedReferences(
-              ingredient.noteRefs,
-              `ingredient-${index + 1}`,
-            ),
+            noteRefs: resolvedReferences(ingredient.noteRefs, ingredient.id),
           }
         : {}),
     })),
@@ -144,6 +141,7 @@ export function toRecipeContent(
       id: `step-${index + 1}`,
       text: step.text.trim(),
       timerCues: step.timerCues,
+      ingredientUses: step.ingredientUses,
       sourceText: sourceText(step.sourceIds, source, 2000),
       ...(optionalText(step.group) ? { group: step.group!.trim() } : {}),
       ...(step.noteRefs.length

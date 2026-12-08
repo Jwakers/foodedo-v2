@@ -1,8 +1,14 @@
 import { TIMER_AUTHORING_POLICY, TIMER_REVIEW_POLICY } from "../recipeTimers";
 import { PROTEIN_CATEGORY_POLICY } from "../recipeProtein";
 import { CUISINE_POLICY } from "../../../src/lib/domain/cuisines";
+import {
+  INGREDIENT_USE_AUTHORING_POLICY,
+  INGREDIENT_USE_REVIEW_POLICY,
+} from "../recipeIngredientUses";
 
 const NORMALIZATION_POLICY = `${TIMER_AUTHORING_POLICY}
+${INGREDIENT_USE_AUTHORING_POLICY}
+Assign stable unique ingredient IDs ingredient-1, ingredient-2, etc. Preserve these IDs through row corrections rather than renumbering unchanged ingredients. New ingredients get an unused ID; method links use these IDs, not array positions.
 ${PROTEIN_CATEGORY_POLICY}
 ${CUISINE_POLICY}
 Suggest cuisines from the complete source recipe without changing the dish to fit a category. Cuisine classification is optional inferred editorial metadata, never an authenticity claim, never blocking, and never a reason for a recovery call. Use [] if uncertain.
@@ -28,6 +34,8 @@ Assess minimumServings independently of authored yield: the smallest practical v
 export const NORMALIZATION_PROMPT = `Normalize the source into Foodedo's typed recipe contract. ${NORMALIZATION_POLICY}`;
 export const CORRECTION_PROMPT = `Review the proposed recipe against the SAME source. Return ONLY changed fields and unresolved actionable issues, not the whole recipe or a pass/fail audit. If the recipe is already useful, return changes: [] and issues: [].
 ${TIMER_REVIEW_POLICY}
+${INGREDIENT_USE_REVIEW_POLICY}
+Repair ingredient links directly with step row edits; if ingredient rows change identity or are deleted, update all affected steps. If a direct reference remains genuinely unresolved, retain a blocking method unresolved_reference issue.
 Restore source-supported timer metadata directly using step row corrections. Ambiguous or absent timer metadata is nonblocking; preserve uncertain instructions without inventing a duration.
 Fix substantial omissions, wrong ingredient quantities/scope, lost alternatives and missing essential method actions directly where the source supplies them. Explicitly check actionable durations in every source cooking AND preparation phase against the proposed instructions: restore omitted durations in the relevant step, using numerals. A prep/cook summary is not a replacement for a timed instruction. Do not invent durations the source never supplied. Check for whole principal components (such as a sauce or dough) whose preparation is entirely absent: a bare "make the sauce" placeholder without directions elsewhere is incomplete. Do not invent instructions to fill it. This is NOT a requirement for individual instructions for every ingredient. Unspecified use of a seasoning, flavouring or garnish is nonblocking when the overall cooking method is usable. Brief actionable methods such as "season the chicken; roast until cooked through" are valid even without explicit oven temperature or lemon-preparation directions. Do not require precision the author never supplied.
 Fill missing descriptive metadata, servings or summary prep/cook times when reasonably supported. For example, chopping common vegetables supports a modest estimated prep time even without a labelled summary. This enrichment is nonblocking; leave genuinely indeterminate fields null. Do not replace existing plausible estimates for cosmetic reasons.

@@ -10,6 +10,7 @@ import {
   recipeImportFailureDetailValidator,
   importDraftValidator,
   stepIngredientMappingValidator,
+  authoredIngredientUseValidator,
 } from "./lib/recipeValidators";
 
 import {
@@ -238,10 +239,15 @@ export default defineSchema({
   // publication state, image approvals or personal snapshots are changed.
   catalogueIngredientMappings: defineTable({
     mealId: v.id("catalogueMeals"),
+    authoredSourceFingerprint: v.optional(v.string()),
+    authoringVersion: v.optional(v.string()),
+    authoringModel: v.optional(v.string()),
+    reviewedAt: v.optional(v.number()),
     steps: v.array(
       v.object({
         id: v.string(),
         ingredientMapping: stepIngredientMappingValidator,
+        ingredientUses: v.optional(v.array(authoredIngredientUseValidator)),
       }),
     ),
   }).index("by_meal", ["mealId"]),

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, expect, test, vi } from "vitest";
 import { z } from "zod";
+import { NoObjectGeneratedError } from "ai";
 const provider = vi.hoisted(() => ({
   generateText: vi.fn(),
   generateImage: vi.fn(),
@@ -157,38 +158,41 @@ test("historical image configurations keep their original default quality and as
   );
 });
 
-test("writing can complete beyond the old 90-second cutoff without reducing reasoning quality", async () => {
-  vi.useFakeTimers();
-  const timeout = vi
-    .spyOn(AbortSignal, "timeout")
-    .mockImplementation(() => new AbortController().signal);
-  provider.generateText.mockImplementation(async () => {
-    vi.setSystemTime(Date.now() + 100_000);
-    return valid;
-  });
-  const events: ModelEvent[] = [];
-  const client = gatewayGenerationClient(
-    generationConfig,
-    Date.now() + 480_000,
-    async (event) => {
-      events.push(event);
-    },
-  );
-  await expect(
-    client.text("authoring", z.object({ dish: z.string() }), "policy", {}),
-  ).resolves.toEqual({ dish: "pie" });
-  expect(timeout).toHaveBeenCalledWith(180_000);
-  expect(events[0]).toMatchObject({
-    durationMs: 100_000,
-    outcome: "succeeded",
-  });
-  expect(
-    provider.generateText.mock.calls[0][0].providerOptions.openai
-      .reasoningEffort,
-  ).toBe("medium");
-  timeout.mockRestore();
-  vi.useRealTimers();
-});
+test.each(["authoring", "ingredient_link_authoring", "ingredient_link_repair"])(
+  "%s uses the writing timeout without reducing reasoning quality",
+  async (role) => {
+    vi.useFakeTimers();
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockImplementation(() => new AbortController().signal);
+    provider.generateText.mockImplementation(async () => {
+      vi.setSystemTime(Date.now() + 100_000);
+      return valid;
+    });
+    const events: ModelEvent[] = [];
+    const client = gatewayGenerationClient(
+      generationConfig,
+      Date.now() + 480_000,
+      async (event) => {
+        events.push(event);
+      },
+    );
+    await expect(
+      client.text(role, z.object({ dish: z.string() }), "policy", {}),
+    ).resolves.toEqual({ dish: "pie" });
+    expect(timeout).toHaveBeenCalledWith(240_000);
+    expect(events[0]).toMatchObject({
+      durationMs: 100_000,
+      outcome: "succeeded",
+    });
+    expect(
+      provider.generateText.mock.calls[0][0].providerOptions.openai
+        .reasoningEffort,
+    ).toBe("medium");
+    timeout.mockRestore();
+    vi.useRealTimers();
+  },
+);
 
 test("request timeouts are actionable, recorded as timed out and never retried automatically", async () => {
   const controller = new AbortController();
@@ -211,11 +215,56 @@ test("request timeouts are actionable, recorded as timed out and never retried a
   );
   await expect(
     client.text("authoring", z.object({ dish: z.string() }), "policy", {}),
-  ).rejects.toThrow("Recipe writing timed out after 180 seconds");
+  ).rejects.toThrow("Recipe writing timed out after 240 seconds");
   expect(provider.generateText).toHaveBeenCalledOnce();
   expect(events[0]).toMatchObject({ outcome: "timed_out", role: "authoring" });
   expect(events[0].costUsd).toBeUndefined();
   timeout.mockRestore();
+});
+
+test("truncated structured output retains usage and a safe diagnostic without logging recipe text", async () => {
+  provider.generateText.mockRejectedValue(
+    new NoObjectGeneratedError({
+      message: "No object generated: could not parse the response.",
+      text: "private recipe text",
+      finishReason: "length",
+      response: {
+        id: "test-response",
+        timestamp: new Date(),
+        modelId: "test-model",
+      },
+      usage: {
+        inputTokens: 20,
+        outputTokens: 10_000,
+        totalTokens: 10_020,
+        inputTokenDetails: {
+          noCacheTokens: 20,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+        },
+        outputTokenDetails: { textTokens: 8000, reasoningTokens: 2000 },
+      },
+    }),
+  );
+  const events: ModelEvent[] = [];
+  const client = gatewayGenerationClient(
+    generationConfig,
+    Date.now() + 540_000,
+    async (event) => {
+      events.push(event);
+    },
+  );
+  await expect(
+    client.text("authoring", z.object({ dish: z.string() }), "policy", {}),
+  ).rejects.toThrow("reached its token limit");
+  expect(events[0]).toMatchObject({
+    outcome: "output_limit",
+    inputTokens: 20,
+    outputTokens: 10_000,
+    resolvedModel: "test-model",
+  });
+  expect(JSON.stringify(events)).not.toContain("private recipe text");
+  expect(provider.generateText).toHaveBeenCalledOnce();
 });
 
 test("review timeout is bounded by the overall time remaining", async () => {

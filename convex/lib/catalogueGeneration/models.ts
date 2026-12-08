@@ -1,7 +1,13 @@
 "use node";
-import { generateText, generateImage, Output } from "ai";
+import {
+  generateText,
+  generateImage,
+  Output,
+  NoObjectGeneratedError,
+} from "ai";
 import { z } from "zod";
 import { timerCuesSchema, uniqueGeneratedTimerIds } from "../recipeTimers";
+import { ingredientUsesSchema } from "../recipeIngredientUses";
 import { isGenerationTimeout, generationTimeoutMessage } from "./errors";
 import {
   PROTEIN_CATEGORIES,
@@ -55,6 +61,7 @@ export const recipeSchema = z.object({
         id: z.string().min(1).max(64),
         text: z.string().min(1).max(2000),
         timerCues: timerCuesSchema,
+        ingredientUses: ingredientUsesSchema,
       }),
     )
     .min(2)
@@ -164,7 +171,10 @@ export function gatewayGenerationClient(
       const started = Date.now();
       if (started >= deadline) throw new Error("Generation deadline reached.");
       const configuredTimeout =
-        role === "authoring" || role === "targeted_repair"
+        role === "authoring" ||
+        role === "targeted_repair" ||
+        role === "ingredient_link_authoring" ||
+        role === "ingredient_link_repair"
           ? (config.textCallTimeoutMs ?? 90_000)
           : (config.reviewCallTimeoutMs ?? 90_000);
       const remaining = deadline - Date.now();
@@ -206,6 +216,17 @@ export function gatewayGenerationClient(
         event.outcome = "succeeded";
         return output;
       } catch (error) {
+        if (NoObjectGeneratedError.isInstance(error)) {
+          event.inputTokens = error.usage?.inputTokens;
+          event.outputTokens = error.usage?.outputTokens;
+          event.resolvedModel = error.response?.modelId ?? event.resolvedModel;
+          if (error.finishReason === "length") {
+            event.outcome = "output_limit";
+            throw new Error(
+              "Structured recipe output reached its token limit before completing. The recipe was not saved; retry with sufficient output budget.",
+            );
+          }
+        }
         if (signal.aborted || isGenerationTimeout(error)) {
           event.outcome = "timed_out";
           throw new Error(

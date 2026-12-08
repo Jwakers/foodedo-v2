@@ -1,4 +1,5 @@
 import type { ServingTextAmount } from "./step-ingredient-amounts";
+import { parseDisplayQuantity } from "./ingredient-amounts";
 import {
   RECIPE_LIMITS,
   type RecipeContent,
@@ -41,22 +42,13 @@ export function recipeServingScaling(
 
 export type ScaledIngredientLine = RecipeIngredientLine;
 
-const fractionValues: Record<string, number> = {
-  "¼": 0.25,
-  "½": 0.5,
-  "¾": 0.75,
-  "⅓": 1 / 3,
-  "⅔": 2 / 3,
-};
-
-const fractionCharacters = Object.keys(fractionValues).join("");
-const simpleAmount = new RegExp(`^(\\d+(?:\\.\\d+)?|[${fractionCharacters}])$`);
-
 /** Whether the existing scaling renderer can safely interpret an authored amount. */
 export function canScaleIngredientQuantity(quantity: string | undefined) {
+  if (quantity === undefined) return false;
+  const number = parseDisplayQuantity(quantity.trim());
   return (
-    quantity !== undefined &&
-    (simpleAmount.test(quantity.trim()) || /^to taste$/i.test(quantity.trim()))
+    (number !== null && Number.isFinite(number)) ||
+    /^to taste$/i.test(quantity.trim())
   );
 }
 
@@ -68,9 +60,8 @@ export function scaleIngredientLine(
 ): RecipeIngredientLine {
   if (!line.quantity || !baseServings || baseServings < 1) return line;
   const quantity = line.quantity.trim();
-  if (!simpleAmount.test(quantity)) return line;
-  const number = fractionValues[quantity] ?? Number(quantity);
-  if (!Number.isFinite(number)) return line;
+  const number = parseDisplayQuantity(quantity);
+  if (number === null || !Number.isFinite(number)) return line;
   const scaledQuantity = formatScaledNumber((number * servings) / baseServings);
   return {
     ...line,

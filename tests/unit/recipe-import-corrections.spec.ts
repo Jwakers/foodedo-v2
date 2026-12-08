@@ -27,6 +27,7 @@ const recipe = importedRecipeSchema.parse({
     {
       sourceIds: [],
       name: "carrots",
+      id: "ingredient-1",
       amount: {
         kind: "exact",
         value: 2,
@@ -43,6 +44,7 @@ const recipe = importedRecipeSchema.parse({
   steps: [
     {
       sourceIds: [],
+      ingredientUses: [],
       text: "Simmer for 20 minutes.",
       timerCues: [],
       group: "Soup",
@@ -50,6 +52,94 @@ const recipe = importedRecipeSchema.parse({
     },
   ],
   notes: [],
+});
+
+test("authored ingredient uses follow stable IDs through ingredient row insertions", () => {
+  const input = importedRecipeSchema.parse({
+    ...recipe,
+    ingredients: [
+      {
+        ...recipe.ingredients[0],
+        id: "ingredient-1",
+        name: "light brown sugar",
+        amount: {
+          kind: "exact",
+          value: 10,
+          unit: "g",
+          qualifier: null,
+          equivalents: [],
+        },
+        note: "for the meatballs",
+      },
+      {
+        ...recipe.ingredients[0],
+        id: "ingredient-2",
+        name: "light brown sugar",
+        amount: {
+          kind: "exact",
+          value: 5,
+          unit: "g",
+          qualifier: null,
+          equivalents: [],
+        },
+        note: "for the pickle",
+      },
+    ],
+    steps: [
+      {
+        ...recipe.steps[0],
+        text: "Mix 5 g sugar.",
+        ingredientUses: [
+          {
+            ingredientId: "ingredient-2",
+            quote: "sugar",
+            occurrence: 1,
+            usage: "instruction_amount",
+            optional: false,
+          },
+        ],
+      },
+    ],
+  });
+  const corrected = applyRecipeCorrections(input, {
+    changes: [
+      {
+        field: "ingredients",
+        value: [
+          {
+            start: 0,
+            remove: 0,
+            items: [
+              { ...recipe.ingredients[0], id: "ingredient-3", name: "salt" },
+            ],
+          },
+        ],
+      },
+    ],
+    issues: [],
+  });
+  const result = toRecipeContent(
+    corrected,
+    extractTextCandidate("Quick pickle: mix 5 g sugar."),
+  );
+  expect(
+    result.recipe.steps[0].ingredientMapping?.references[0].ingredientIds,
+  ).toEqual(["ingredient-2"]);
+  expect(
+    result.recipe.ingredients.find((line) => line.id === "ingredient-2")
+      ?.quantity,
+  ).toBe("5");
+  expect(() =>
+    toRecipeContent(
+      {
+        ...corrected,
+        ingredients: corrected.ingredients.filter(
+          (line) => line.id !== "ingredient-2",
+        ),
+      },
+      extractTextCandidate("Pickle"),
+    ),
+  ).toThrow();
 });
 
 test("imported cuisines survive corrections and preparation while unsupported labels remain nonblocking", () => {
