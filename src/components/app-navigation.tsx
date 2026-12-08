@@ -33,9 +33,9 @@ export function AppNavigation() {
   return (
     <nav
       aria-label="Primary"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-paper"
+      className="fixed inset-x-4 bottom-(--app-nav-offset) z-40 mx-auto h-(--app-nav-bar-height) max-w-167 rounded-full border border-border bg-paper shadow-[0_4px_20px_#1717171a]"
     >
-      <div className="mx-auto flex h-(--app-nav-height) w-full max-w-175 justify-between px-4.5 pt-2.5 pb-(--app-nav-pad-bottom)">
+      <div className="flex h-full w-full items-center px-4.5 py-1.75">
         {navigationItems.map((item) => {
           const isCurrent = isCurrentSection(pathname, item.section);
           const Icon = item.icon;
@@ -46,7 +46,7 @@ export function AppNavigation() {
               href={item.href}
               aria-current={isCurrent ? "page" : undefined}
               className={cn(
-                "flex w-18 shrink-0 flex-col items-center gap-1 transition-colors",
+                "flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-full transition-colors",
                 "focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-cadmium",
                 isCurrent
                   ? "font-bold text-cadmium"

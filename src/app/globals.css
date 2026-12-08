@@ -2,13 +2,16 @@
 @import "./design-tokens.css";
 
 /*
- * Bottom dock height stays in sync with AppNavigation + AppShell padding.
- * Designed bar is 4.875rem with 1rem bottom pad; the pad grows for the
- * home indicator without stacking a second spacer under the nav.
+ * The floating dock has a fixed height. Home-indicator clearance sits outside
+ * its surface; reserve that clearance plus a content gap for page padding,
+ * fixed actions and toasts that use --app-nav-height.
  */
 :root {
-  --app-nav-pad-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
-  --app-nav-height: calc(3.875rem + var(--app-nav-pad-bottom));
+  --app-nav-offset: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  --app-nav-bar-height: 4rem;
+  --app-nav-height: calc(
+    var(--app-nav-bar-height) + var(--app-nav-offset) + 0.75rem
+  );
 }
 
 html {

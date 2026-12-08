@@ -59,7 +59,7 @@ for (const viewport of [
     await page.getByLabel("Choose plan start date").fill("2030-11-04");
     // Exercise a larger home-indicator inset and scroll in both directions.
     await page.addStyleTag({
-      content: ":root { --app-nav-pad-bottom: 34px; }",
+      content: ":root { --app-nav-offset: 34px; }",
     });
     const generate = page.getByRole("button", {
       name: "Plan my week",
