@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { track } from "@/lib/analytics";
 
 import { useCurrentCatalogue } from "./use-catalogue";
 import {
@@ -64,6 +65,7 @@ export function RelatedRecipesCarousel({
                   title={recipe.title}
                   imageSrc={recipe.imageSrc}
                   href={catalogueBrowsePath(recipe.slug)}
+                  onClick={() => track("related_recipe_clicked", {})}
                   meta={meta}
                 />
               </RecipeCarouselItem>

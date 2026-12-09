@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/react";
-import { rememberPlanVisit } from "@/lib/analytics";
+import { rememberPlanVisit, track } from "@/lib/analytics";
 
 import { useMutation } from "convex/react";
 import { api } from "../../../convex/_generated/api";
@@ -447,6 +447,12 @@ export function ActiveWeek({
                     throw new Error("Plan changed");
                   }
                   showMealChange(date, result.undo);
+                  track("recipe_planned", {
+                    action: "fill_or_replace",
+                    plan_state: "saved",
+                    recipe_type: "personal",
+                    is_guest: false,
+                  });
                 }}
                 onReplaceMeal={async (date, catalogueMealId) => {
                   const selected = catalogue?.meals.find(
@@ -467,6 +473,12 @@ export function ActiveWeek({
                     throw new Error("Plan changed");
                   }
                   showMealChange(date, result.undo);
+                  track("recipe_planned", {
+                    action: "fill_or_replace",
+                    plan_state: "saved",
+                    recipe_type: "catalogue",
+                    is_guest: false,
+                  });
                 }}
                 onChooseMeal={async (date) => {
                   const slot = plan.mealSlots.find(

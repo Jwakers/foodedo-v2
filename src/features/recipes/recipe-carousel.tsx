@@ -99,12 +99,14 @@ export function RecipeCarouselCard({
   href,
   meta,
   meal,
+  onClick,
 }: {
   title: string;
   imageSrc?: string | null;
   href: string | null;
   meta?: ReactNode;
   meal: Pick<CatalogueMealSummary, "id" | "version"> & Partial<AllergyEvidence>;
+  onClick?: () => void;
 }) {
   const library = useContext(CarouselLibraryContext);
   const content = (
@@ -135,6 +137,7 @@ export function RecipeCarouselCard({
   const card = href ? (
     <Link
       href={href}
+      onClick={onClick}
       className="flex flex-col gap-1.75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cadmium"
     >
       {content}

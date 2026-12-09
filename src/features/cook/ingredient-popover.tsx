@@ -2,6 +2,7 @@
 
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { track } from "@/lib/analytics";
 import type { ScaledIngredientLine } from "@/lib/domain/ingredient-scaling";
 import {
   formatIngredientAmount,
@@ -104,7 +105,10 @@ export function IngredientPopover({
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         aria-describedby={open ? id : undefined}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          if (!open) track("cook_ingredient_opened", {});
+          setOpen(!open);
+        }}
         className="min-h-11 cursor-pointer rounded-sm text-left text-inherit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-leaf"
       >
         <mark className="rounded-sm bg-leaf-soft px-0.5 text-leaf underline decoration-leaf/50 decoration-2 underline-offset-4">

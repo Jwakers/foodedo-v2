@@ -253,6 +253,13 @@ export function PlanSetupPage({
           (meal) => meal.catalogueMealId !== null,
         ).length,
         generation_ms: Math.round(performance.now() - started),
+        generation_mode: firstMeal
+          ? "recipe_seeded"
+          : next
+            ? "next_week"
+            : "suggested",
+        ingredient_count: values.ingredientsToUse?.length ?? 0,
+        prioritise_saved_recipes: values.prioritiseSavedRecipes,
       });
       applySetup(values);
       retire("home");

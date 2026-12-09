@@ -4,6 +4,7 @@ import { useClerk } from "@clerk/react";
 import { useMutation, useQuery } from "convex/react";
 import { useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
+import { track } from "@/lib/analytics";
 
 import { api } from "../../../convex/_generated/api";
 import {
@@ -99,6 +100,7 @@ export function useCatalogueRecipeLibrary() {
         supportsSaveConfirmation: true,
       });
       complete(result?.showSavedConfirmation === true);
+      track("catalogue_bookmark_changed", { saved, is_guest_claim: false });
     } catch (error) {
       console.error(`Failed to update saved recipe “${title}”.`, error);
       toast.error("Foodedo couldn’t update this saved recipe. Try again.");
@@ -168,6 +170,10 @@ export function CatalogueSaveIntentResume() {
           supportsSaveConfirmation: true,
         });
         complete(result?.showSavedConfirmation === true);
+        track("catalogue_bookmark_changed", {
+          saved: true,
+          is_guest_claim: true,
+        });
 
         await store.clear();
       } catch (error) {

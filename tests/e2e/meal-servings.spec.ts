@@ -17,6 +17,9 @@ test.beforeAll(async () => {
     },
     resolve: {
       alias: {
+        "@/lib/analytics": path.resolve(
+          "tests/browser-fixtures/meal-servings/analytics.ts",
+        ),
         "@": path.resolve("src"),
         "next/link": path.resolve(
           "tests/browser-fixtures/catalogue-admin/link.tsx",
@@ -165,4 +168,51 @@ test("the open control explains recipes that keep their original cooking quantit
   ).toContainText(
     "This recipe keeps its original quantities (4 servings). It can’t be safely scaled.",
   );
+});
+
+test("tracks acknowledged per-meal edits and resets, excluding failed writes and opening the editor", async ({
+  page,
+}) => {
+  const events = () => page.evaluate(() => window.featureEvents ?? []);
+  await page
+    .getByRole("button", {
+      name: "Change servings for Tomato pasta on 2026-12-07",
+    })
+    .click();
+  const editor = page.getByRole("group", {
+    name: "Servings for Tomato pasta on 2026-12-07",
+  });
+  expect(await events()).toEqual([]);
+
+  await page.getByLabel("Simulate storage failure").check();
+  await editor.getByRole("button", { name: /Decrease/ }).click();
+  await expect(editor.getByRole("alert")).toContainText("Previous amount kept");
+  expect(await events()).toEqual([]);
+
+  await page.getByLabel("Simulate storage failure").uncheck();
+  await editor.getByRole("button", { name: "Retry" }).click();
+  await expect
+    .poll(events)
+    .toEqual([
+      { name: "meal_servings_changed", properties: { servings_override: 3 } },
+    ]);
+  await editor.getByRole("button", { name: "Use plan default (4)" }).click();
+  await editor.getByRole("button", { name: "Done", exact: true }).click();
+  await expect.poll(events).toEqual([
+    { name: "meal_servings_changed", properties: { servings_override: 3 } },
+    { name: "meal_servings_changed", properties: { servings_override: null } },
+  ]);
+  await page
+    .getByRole("button", {
+      name: "Change servings for Tomato pasta on 2026-12-07",
+    })
+    .click();
+  await editor.getByRole("button", { name: /Decrease/ }).click();
+  await editor.getByRole("button", { name: /Decrease/ }).click();
+  await editor.getByRole("button", { name: "Done", exact: true }).click();
+  await expect.poll(events).toEqual([
+    { name: "meal_servings_changed", properties: { servings_override: 3 } },
+    { name: "meal_servings_changed", properties: { servings_override: null } },
+    { name: "meal_servings_changed", properties: { servings_override: 2 } },
+  ]);
 });

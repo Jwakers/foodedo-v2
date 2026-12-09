@@ -10,6 +10,40 @@ const sdk = vi.hoisted(() => ({
   opt_out_capturing: vi.fn(),
   opt_in_capturing: vi.fn(),
 }));
+
+const featureEvents = [
+  ["meal_servings_changed", { servings_override: 3 }],
+  ["meal_servings_changed", { servings_override: null }],
+  ["plan_ingredients_applied", { ingredient_count: 2 }],
+  ["shared_ingredients_opened", { ingredient_count: 4 }],
+  ["pack_leftovers_shown", { protein_count: 1 }],
+  ["pack_leftovers_dismissed", { protein_count: 1 }],
+  ["catalogue_bookmark_changed", { saved: true, is_guest_claim: false }],
+  [
+    "recipe_planned",
+    {
+      action: "fill_or_replace",
+      plan_state: "saved",
+      recipe_type: "personal",
+      is_guest: false,
+    },
+  ],
+  ["cook_ingredient_opened", {}],
+  ["related_recipe_clicked", {}],
+  [
+    "plan_generated",
+    {
+      is_guest: true,
+      household_size: 4,
+      days: 3,
+      meal_count: 3,
+      generation_ms: 12,
+      generation_mode: "next_week",
+      ingredient_count: 2,
+      prioritise_saved_recipes: false,
+    },
+  ],
+] as const;
 vi.mock("posthog-js", () => ({ default: sdk }));
 
 function storage() {
@@ -97,6 +131,46 @@ test("concurrent callers initialise once with the privacy settings and retain at
     $geoip_disable: true,
   });
 });
+
+test.each(featureEvents)(
+  "%s reaches capture with allowed feature properties only",
+  async (name, properties) => {
+    const analytics = await import("../../src/lib/analytics");
+    analytics.track(name, properties);
+    await analytics.initAnalytics();
+    expect(sdk.capture).toHaveBeenCalledExactlyOnceWith(name, properties);
+    const sanitize = sdk.init.mock.calls[0][1].before_send;
+    expect(
+      sanitize({
+        event: name,
+        properties: {
+          ...properties,
+          ingredient_names: ["private"],
+          recipe_id: "private",
+          allergy_ids: ["private"],
+          source_url: "https://example.com/?private",
+        },
+      }).properties,
+    ).toEqual({ ...properties, $geoip_disable: true });
+  },
+);
+
+test.each(["native", "opt_out", "dnt", "no_key"])(
+  "new feature events stay disabled for %s",
+  async (mode) => {
+    if (mode === "native") vi.stubEnv("NEXT_PUBLIC_CAPACITOR_BUILD", "true");
+    if (mode === "opt_out")
+      localStorage.setItem("foodedo:analytics-opt-out", "true");
+    if (mode === "dnt") vi.stubGlobal("navigator", { doNotTrack: "1" });
+    if (mode === "no_key") vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "");
+    const analytics = await import("../../src/lib/analytics");
+    for (const [name, properties] of featureEvents)
+      analytics.track(name, properties);
+    await analytics.initAnalytics();
+    expect(sdk.capture).not.toHaveBeenCalled();
+    expect(sdk.init).not.toHaveBeenCalled();
+  },
+);
 
 test("save acknowledgements dedupe across retries and module remounts; returns require a 24h gap", async () => {
   vi.useFakeTimers();

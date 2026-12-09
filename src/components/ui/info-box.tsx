@@ -11,11 +11,13 @@ export function InfoBox({
   children,
   dismissible = false,
   className,
+  onDismiss,
 }: {
   title: string;
   children: ReactNode;
   dismissible?: boolean;
   className?: string;
+  onDismiss?: () => void;
 }) {
   const titleId = useId();
   const [dismissed, setDismissed] = useState(false);
@@ -50,7 +52,10 @@ export function InfoBox({
           size="headerIcon"
           className="absolute top-1 right-1 text-info-ink hover:bg-info-border"
           aria-label={`Dismiss ${title}`}
-          onClick={() => setDismissed(true)}
+          onClick={() => {
+            setDismissed(true);
+            onDismiss?.();
+          }}
         >
           <X aria-hidden="true" className="size-4" />
         </Button>

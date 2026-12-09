@@ -18,9 +18,26 @@ type Events = {
     days: number;
     meal_count: number;
     generation_ms: number;
+    generation_mode: "suggested" | "next_week" | "recipe_seeded";
+    ingredient_count: number;
+    prioritise_saved_recipes: boolean;
   };
   plan_generation_failed: { is_guest: boolean; error_type: "generation_error" };
   plan_saved: { is_guest_claim?: boolean; meal_count: number };
+  meal_servings_changed: { servings_override: number | null };
+  plan_ingredients_applied: { ingredient_count: number };
+  shared_ingredients_opened: { ingredient_count: number };
+  pack_leftovers_shown: { protein_count: number };
+  pack_leftovers_dismissed: { protein_count: number };
+  catalogue_bookmark_changed: { saved: boolean; is_guest_claim: boolean };
+  recipe_planned: {
+    action: "create_plan" | "fill_or_replace" | "add_day";
+    plan_state: "draft" | "saved";
+    recipe_type: "catalogue" | "personal";
+    is_guest: boolean;
+  };
+  cook_ingredient_opened: Record<string, never>;
+  related_recipe_clicked: Record<string, never>;
   shopping_list_viewed: Record<string, never>;
   signed_up: Record<string, never>;
   signed_in: Record<string, never>;
@@ -215,6 +232,15 @@ export function initAnalytics(): Promise<PostHog | null> {
             "days",
             "meal_count",
             "generation_ms",
+            "generation_mode",
+            "ingredient_count",
+            "prioritise_saved_recipes",
+            "servings_override",
+            "protein_count",
+            "saved",
+            "action",
+            "plan_state",
+            "recipe_type",
             "error_type",
             "is_guest_claim",
             "days_since_last_visit",

@@ -1,6 +1,7 @@
 "use client";
 
 import { normaliseIngredientName } from "@/lib/domain/ingredient-names";
+import { track } from "@/lib/analytics";
 import { useId, useState, type ReactNode, type Ref } from "react";
 import { ArrowLeft, Leaf, Plus, X } from "lucide-react";
 import { SearchInput } from "@/components/ui/search-input";
@@ -282,7 +283,20 @@ export function PlanIngredientPicker({
         <p className="mb-2 text-13 text-graphite">
           For this plan only. No amounts needed.
         </p>
-        <Button className="w-full" onClick={() => onApply(selected)}>
+        <Button
+          className="w-full"
+          onClick={() => {
+            onApply(selected);
+            const original = new Set(value.map(planIngredientKey));
+            if (
+              selected.length !== value.length ||
+              selected.some((item) => !original.has(planIngredientKey(item)))
+            )
+              track("plan_ingredients_applied", {
+                ingredient_count: selected.length,
+              });
+          }}
+        >
           {selected.length
             ? "Use these ingredients"
             : "Continue without adding"}

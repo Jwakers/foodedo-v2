@@ -2,6 +2,7 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import { ChevronRight, Link2, X } from "lucide-react";
+import { track } from "@/lib/analytics";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -102,7 +103,14 @@ export function PlanIngredientReuse({
           {children}
         </PlanRecipePreviewsContext.Provider>
         {ingredients.length > 0 ? (
-          <Drawer>
+          <Drawer
+            onOpenChange={(open) => {
+              if (open)
+                track("shared_ingredients_opened", {
+                  ingredient_count: ingredients.length,
+                });
+            }}
+          >
             <DrawerTrigger asChild>
               <button
                 type="button"

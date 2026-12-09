@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { track } from "@/lib/analytics";
 import { useQueries } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
@@ -72,13 +73,27 @@ function PlanPackLeftovers() {
         : recipe;
     return [{ meal, requestedServings: row.requestedServings }];
   });
-  if (resolved.length !== planned.length) return null;
-
-  const leftovers = planPackLeftovers(resolved, onHand);
+  const leftovers =
+    resolved.length === planned.length
+      ? planPackLeftovers(resolved, onHand)
+      : [];
+  const shown = useRef(false);
+  useEffect(() => {
+    if (!leftovers.length || shown.current) return;
+    shown.current = true;
+    track("pack_leftovers_shown", { protein_count: leftovers.length });
+  }, [leftovers.length]);
   if (!leftovers.length) return null;
 
   return (
-    <InfoBox title="Possible leftovers" className="mt-4" dismissible>
+    <InfoBox
+      title="Possible leftovers"
+      className="mt-4"
+      dismissible
+      onDismiss={() =>
+        track("pack_leftovers_dismissed", { protein_count: leftovers.length })
+      }
+    >
       <p className="mt-1 text-13 leading-5 text-graphite">
         Check pack sizes at your shop. These amounts are based on example packs.
       </p>

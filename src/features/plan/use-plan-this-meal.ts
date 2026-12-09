@@ -7,6 +7,7 @@ import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { track } from "@/lib/analytics";
 
 import { api } from "../../../convex/_generated/api";
 import { useFoodedoAuth } from "@/features/auth/use-foodedo-auth";
@@ -179,6 +180,12 @@ export function usePlanThisMeal({
       if (getDraftSpaceKey() !== store.key) return;
       setDestinations(null);
       router.push("/week");
+      track("recipe_planned", {
+        action: "create_plan",
+        plan_state: "draft",
+        recipe_type: "catalogue",
+        is_guest: !isAuthenticated,
+      });
       toast.success("Plan created with this meal");
     } catch (error) {
       console.error("Failed to create a plan with this meal.", error);
@@ -348,6 +355,12 @@ export function usePlanThisMeal({
       toast.success("Meal added to your plan", {
         action: { label: "View plan", onClick: () => router.push(viewPath) },
       });
+      track("recipe_planned", {
+        action: "fill_or_replace",
+        plan_state: target.kind,
+        recipe_type: "catalogue",
+        is_guest: !isAuthenticated,
+      });
     } catch (error) {
       console.error("Failed to plan this meal.", error);
       if (
@@ -418,6 +431,12 @@ export function usePlanThisMeal({
       setDestinations(null);
       toast.success("Meal added to your plan", {
         action: { label: "View plan", onClick: () => router.push(viewPath) },
+      });
+      track("recipe_planned", {
+        action: "add_day",
+        plan_state: target.kind,
+        recipe_type: "catalogue",
+        is_guest: !isAuthenticated,
       });
     } catch (error) {
       console.error("Failed to add a day for this meal.", error);

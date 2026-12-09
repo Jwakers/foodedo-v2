@@ -3,6 +3,7 @@
 import { ChevronDown, Minus, Plus } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { track } from "@/lib/analytics";
 import { Button } from "@/components/ui/button";
 import {
   MAXIMUM_PLAN_SERVINGS,
@@ -89,6 +90,7 @@ export function PlanMealServings({
     const request = (async () => {
       try {
         await save.current!(date, next.value);
+        track("meal_servings_changed", { servings_override: next.value });
         if (sequence.current === next.sequence) {
           setPending(undefined);
           setError(null);
