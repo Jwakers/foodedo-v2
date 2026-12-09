@@ -1,18 +1,19 @@
 export const generationConfig = {
-  version: "catalogue-v17",
-  promptVersion: "culinary-v8",
+  version: "catalogue-v18",
+  promptVersion: "culinary-v9",
   imageStyleVersion: "natural-food-v5",
   textModel: "openai/gpt-5.4",
+  ingredientLinkModel: "openai/gpt-4.1-mini",
   imageModel: "google/gemini-3-pro-image",
   imageSize: "2K",
   reasoningEffort: "medium",
   selectionReasoningEffort: "low",
-  // Full authored links increase structured output and review time. Leave room
-  // for the existing repair call while staying below the 10-minute action cap.
+  // Bound writing, culinary repair and the final targeted matching pass
+  // below the 10-minute action cap.
   deadlineMs: 540_000,
   textCallTimeoutMs: 240_000,
   reviewCallTimeoutMs: 150_000,
-  maxTextCalls: 4,
+  maxTextCalls: 5,
   maxOutputTokens: 14_000,
   enrichmentBatchSize: 5,
   catalogueLimit: 1000,

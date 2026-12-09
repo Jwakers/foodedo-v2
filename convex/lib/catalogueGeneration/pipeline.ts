@@ -10,13 +10,13 @@ import {
 } from "../../../src/lib/domain/catalogue-generation";
 import type { RecipeContent } from "../../../src/lib/domain/recipes";
 import {
-  authoredSchema,
-  revisionSchema,
-  revisionRepairSchema,
+  culinaryAuthoredSchema,
+  culinaryRevisionSchema,
+  culinaryRevisionRepairSchema,
   revisedRecipeContent,
   conceptSchema,
   reviewSchema,
-  repairSchema,
+  culinaryRepairSchema,
   recipeContent,
   type GenerationClient,
 } from "./models";
@@ -31,6 +31,11 @@ import {
   PHOTOGRAPHY_STYLE_V3,
   LEGACY_PHOTOGRAPHY_STYLE,
 } from "./prompts";
+
+import {
+  matchRecipeIngredients,
+  withoutIngredientLinks,
+} from "./ingredientMatching";
 
 export async function generateProposal(
   client: GenerationClient,
@@ -94,11 +99,13 @@ export async function generateProposal(
         }));
   const authored = await client.text(
     "authoring",
-    authoredSchema,
+    culinaryAuthoredSchema,
     AUTHOR_PROMPT,
     {
       ...concept,
-      previousRecipe: replacement?.content,
+      previousRecipe: replacement
+        ? withoutIngredientLinks(replacement.content)
+        : undefined,
       feedback: replacement?.feedback,
       administratorRequest: initialPrompt,
       ...(initialPrompt
@@ -117,7 +124,7 @@ export async function generateProposal(
     reviewSchema,
     REVIEW_PROMPT,
     {
-      recipe: content,
+      recipe: withoutIngredientLinks(content),
       tags,
       deterministicFindings: validation.findings,
       ...culinaryComparisons(content, meals),
@@ -127,10 +134,10 @@ export async function generateProposal(
   if (findings.some((f) => f.blocking)) {
     const repaired = await client.text(
       "targeted_repair",
-      repairSchema,
+      culinaryRepairSchema,
       REPAIR_PROMPT,
       {
-        recipe: content,
+        recipe: withoutIngredientLinks(content),
         tags,
         concept,
         findings,
@@ -152,7 +159,13 @@ export async function generateProposal(
         .join(" ")
         .slice(0, 800)}`,
     );
-  return { ...concept, content, tags, findings };
+  const linked = await matchRecipeIngredients(client, content);
+  return {
+    ...concept,
+    content: linked.content,
+    tags,
+    findings: [...findings, ...linked.findings],
+  };
 }
 export function photographyPrompt(
   content: RecipeContent,
@@ -194,7 +207,10 @@ export function culinaryComparisons(
     nearest,
     comparableRecipes: nearest
       .slice(0, 3)
-      .map((match) => meals.find((meal) => meal.key === match.key)?.content),
+      .map((match) => meals.find((meal) => meal.key === match.key)?.content)
+      .map((content) =>
+        content ? withoutIngredientLinks(content) : undefined,
+      ),
   };
 }
 
@@ -221,13 +237,16 @@ export async function improveProposal(
   const administratorRequest = feedback?.trim();
   if ((administratorRequest?.length ?? 0) > 2000)
     throw new Error("Recipe requests must be at most 2,000 characters.");
-  const originalValidation = validateGeneratedRecipe(original, meals);
+  const originalValidation = validateGeneratedRecipe(
+    withoutIngredientLinks(original),
+    meals,
+  );
   const originalReview = await client.text(
     "culinary_review",
     reviewSchema,
     REVIEW_PROMPT,
     {
-      recipe: original,
+      recipe: withoutIngredientLinks(original),
       tags: originalTags,
       administratorRequest,
       deterministicFindings: originalValidation.findings,
@@ -241,7 +260,7 @@ export async function improveProposal(
   await onProgress?.({ stage: "original_review", findings: originalFindings });
   if (!administratorRequest && !originalFindings.length)
     return {
-      content: originalValidation.content,
+      content: original,
       tags: originalTags,
       concept: original.title,
       rationale:
@@ -251,10 +270,10 @@ export async function improveProposal(
     };
   let revised = await client.text(
     "authoring",
-    revisionSchema,
+    culinaryRevisionSchema,
     REVISION_PROMPT,
     {
-      originalRecipe: original,
+      originalRecipe: withoutIngredientLinks(original),
       tags: originalTags,
       administratorRequest,
       findings: originalFindings,
@@ -265,7 +284,7 @@ export async function improveProposal(
   let validation = validateGeneratedRecipe(content, meals);
   await onProgress?.({
     stage: "authored",
-    content,
+    content: withoutIngredientLinks(content),
     tags,
     changeSummary: revised.changeSummary,
     findings: validation.findings,
@@ -276,9 +295,9 @@ export async function improveProposal(
     reviewSchema,
     REVIEW_PROMPT,
     {
-      recipe: content,
+      recipe: withoutIngredientLinks(content),
       tags,
-      originalRecipe: original,
+      originalRecipe: withoutIngredientLinks(original),
       administratorRequest,
       claimedChanges: revised.changeSummary,
       deterministicFindings: validation.findings,
@@ -288,7 +307,7 @@ export async function improveProposal(
   let findings = [...validation.findings, ...review.findings];
   await onProgress?.({
     stage: "authored",
-    content,
+    content: withoutIngredientLinks(content),
     tags,
     changeSummary: revised.changeSummary,
     findings,
@@ -297,11 +316,11 @@ export async function improveProposal(
   if (findings.some((finding) => finding.blocking)) {
     const repaired = await client.text(
       "targeted_repair",
-      revisionRepairSchema,
+      culinaryRevisionRepairSchema,
       `${REVISION_PROMPT}\n${REPAIR_PROMPT}`,
       {
-        originalRecipe: original,
-        recipe: content,
+        originalRecipe: withoutIngredientLinks(original),
+        recipe: withoutIngredientLinks(content),
         tags,
         administratorRequest,
         findings,
@@ -314,7 +333,7 @@ export async function improveProposal(
     findings = [...validation.findings, ...repaired.findings];
     await onProgress?.({
       stage: "authored",
-      content,
+      content: withoutIngredientLinks(content),
       tags,
       changeSummary: revised.changeSummary,
       findings,
@@ -329,8 +348,9 @@ export async function improveProposal(
         .join(" ")
         .slice(0, 800)}`,
     );
+  const linked = await matchRecipeIngredients(client, content);
   return {
-    content,
+    content: linked.content,
     tags,
     concept: original.title,
     rationale:
@@ -338,7 +358,7 @@ export async function improveProposal(
         0,
         4000,
       ),
-    findings,
+    findings: [...findings, ...linked.findings],
     changeSummary: revised.changeSummary,
   };
 }

@@ -14,7 +14,14 @@ import { useHouseholdSpace } from "@/features/household/household-context";
 import { fallbackPrePlanSetup, usePrePlanSetup } from "./use-pre-plan-setup";
 import type { MealPreferenceSignals } from "@/lib/domain/meal-selection-signals";
 import { createIndexedDbGuestDraftStore } from "@/lib/platform/guest-draft-store";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import {
   chooseGuestPlanMealForDate,
@@ -304,14 +311,20 @@ export function useGuestPlanDraft() {
   };
 }
 
-export function useGuestDraftCatalogue(storeKey?: string): {
+export function useGuestDraftCatalogue(requestedStoreKey?: string): {
   catalogue: GuestDraftCatalogueSelection | null | undefined;
   refreshStoredReferences: () => Promise<void>;
 } {
   const currentCatalogue = useCurrentCatalogue();
   const { effectiveIds: allergyIds, ready: allergiesReady } = useAllergies();
   const { isAuthenticated } = useFoodedoAuth();
-  const { spaceArgs, ready: spaceReady } = useHouseholdSpace();
+  const { spaceArgs, spaceKey, ready: spaceReady } = useHouseholdSpace();
+  const storeKey =
+    requestedStoreKey ?? (spaceKey === "guest" ? "current" : spaceKey);
+  const activeStoreKey = useRef(storeKey);
+  useLayoutEffect(() => {
+    activeStoreKey.current = storeKey;
+  }, [storeKey]);
   const selectionSignals = useQuery(
     api.mealPlans.getCatalogueSelectionSignals,
     isAuthenticated && spaceReady ? spaceArgs : "skip",
@@ -322,21 +335,26 @@ export function useGuestDraftCatalogue(storeKey?: string): {
   );
   const { setup } = usePrePlanSetup(fallbackPrePlanSetup(preferences));
 
-  const [storedReferences, setStoredReferences] = useState<
-    | Awaited<ReturnType<typeof readStoredGuestPlanDraftMealReferences>>
-    | undefined
-  >(undefined);
+  const [stored, setStored] = useState<{
+    key: string;
+    references: Awaited<
+      ReturnType<typeof readStoredGuestPlanDraftMealReferences>
+    >;
+  } | null>(null);
+  const storedReferences =
+    stored?.key === storeKey ? stored.references : undefined;
 
   const refreshStoredReferences = useCallback(async () => {
     try {
-      setStoredReferences(
-        await readStoredGuestPlanDraftMealReferences(
-          createIndexedDbGuestDraftStore(storeKey),
-        ),
+      const references = await readStoredGuestPlanDraftMealReferences(
+        createIndexedDbGuestDraftStore(storeKey),
       );
+      if (activeStoreKey.current === storeKey)
+        setStored({ key: storeKey, references });
     } catch (error) {
       console.error("Failed to inspect the guest plan draft.", error);
-      setStoredReferences(null);
+      if (activeStoreKey.current === storeKey)
+        setStored({ key: storeKey, references: null });
     }
   }, [storeKey]);
 
@@ -346,11 +364,11 @@ export function useGuestDraftCatalogue(storeKey?: string): {
       createIndexedDbGuestDraftStore(storeKey),
     )
       .then((references) => {
-        if (!cancelled) setStoredReferences(references);
+        if (!cancelled) setStored({ key: storeKey, references });
       })
       .catch((error) => {
         console.error("Failed to inspect the guest plan draft.", error);
-        if (!cancelled) setStoredReferences(null);
+        if (!cancelled) setStored({ key: storeKey, references: null });
       });
     return () => {
       cancelled = true;

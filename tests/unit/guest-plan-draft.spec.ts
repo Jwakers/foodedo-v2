@@ -1288,3 +1288,28 @@ test("explicit recipe-plan creation contains only the selected recipe", async ()
   expect(await store.read()).toEqual(created);
   expect(store.writes).toBe(1);
 });
+
+test("recipe-plan creation preserves a concurrent draft with a revision absent from this tab's catalogue", async () => {
+  const existing = createGuestDraft({
+    planStartDate: "2030-11-01",
+    planDays: 3,
+    now: 100,
+    catalogueMeals: catalogueMeals.map((meal) => ({
+      ...meal,
+      catalogueVersion: 1,
+    })),
+  });
+  const store = createMemoryStore(existing);
+  await expect(
+    createGuestPlanDraftWithMeal({
+      catalogue,
+      catalogueMealId: "meal-30",
+      catalogueVersion: 2,
+      planStartDate: "2030-11-01",
+      now: 200,
+      store,
+    }),
+  ).rejects.toThrow("This draft changed.");
+  expect(await store.read()).toEqual(existing);
+  expect(store.writes).toBe(0);
+});

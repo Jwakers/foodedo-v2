@@ -11,6 +11,11 @@ type IngredientName = {
  * local enrichment: recipe content and unknown names remain valid unchanged.
  */
 export const INGREDIENT_NAMES: readonly IngredientName[] = [
+  {
+    singular: "chicken breast",
+    plural: "chicken breasts",
+    aliases: ["chicken breast fillet", "chicken breast fillets"],
+  },
   { singular: "egg", plural: "eggs" },
   { singular: "egg white", plural: "egg whites" },
   { singular: "egg yolk", plural: "egg yolks" },

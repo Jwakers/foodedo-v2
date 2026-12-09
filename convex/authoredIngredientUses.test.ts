@@ -198,9 +198,11 @@ test("promotion is atomic, idempotent and refuses stale or conflicting reviewed 
   const t = convexTest(schema, modules);
   const content = prepareRecipeContent({
     ...authoredIngredientRecipe,
-    steps: authoredIngredientRecipe.steps.map(
-      ({ ingredientUses: _uses, ...step }) => step,
-    ),
+    steps: authoredIngredientRecipe.steps.map((step) => {
+      const legacy = { ...step };
+      delete legacy.ingredientUses;
+      return legacy;
+    }),
   });
   await t.run(async (ctx) => {
     for (const id of ["one", "two"])

@@ -30,3 +30,7 @@ The legacy records and read fallback can be removed in a separate future cleanup
 ## Development rehearsal — 8 December 2026
 
 Rehearsed on `bold-walrus-818`: five batches scanned 85 recipe rows and copied all 14 saved catalogue memberships. Hashes confirmed that all 85 snapshots, 15 plans, 78 slots, 17 shopping lists and 774 shopping items were unchanged, along with accounts, household membership and catalogue data. Repeating the completed migration performed no bookmark writes; bookmark-only mode was enabled after the coverage check. Synthetic tests also cover bridge rollback, concurrent unsaves, duplicate versions, ownership and account deletion. Evidence remains in the ignored `.catalogue-migration/catalogue-bookmarks-2026-12-08/` folder.
+
+## Production completion — 8 December 2026
+
+Compatibility release `cff5371` was deployed before the migration. Five batches scanned all 89 recipe snapshots and copied all 52 saved catalogue memberships. Coverage checks and per-record hashes verified that accounts, household membership, all 89 snapshots, 11 plans, 47 slots, 11 shopping lists, 570 shopping items and 308 catalogue revisions were unchanged. A completed migration rerun performed no bookmark writes. Bookmark-only mode was then enabled on `moonlit-perch-843`; the live Cook smoke check passed. The migration evidence and cutover status remain in the ignored deployment-specific evidence directory. This migration is complete and does not need to be rerun for the remaining UI fixes.

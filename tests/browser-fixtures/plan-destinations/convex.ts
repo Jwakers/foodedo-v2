@@ -32,7 +32,14 @@ export function useQuery(
     case "mealPlans:getCatalogueSelectionSignals":
       return signals;
     case "catalogue:getMeals":
-      return meals;
+      return (
+        args as {
+          meals: { catalogueMealId: string; catalogueVersion: number }[];
+        }
+      ).meals.map((reference) => ({
+        ...meals.find((meal) => meal.id === reference.catalogueMealId)!,
+        version: reference.catalogueVersion,
+      }));
     default:
       return fallback;
   }

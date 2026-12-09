@@ -31,6 +31,7 @@ import type * as lib_catalogueGeneration_config from "../lib/catalogueGeneration
 import type * as lib_catalogueGeneration_contracts from "../lib/catalogueGeneration/contracts.js";
 import type * as lib_catalogueGeneration_errors from "../lib/catalogueGeneration/errors.js";
 import type * as lib_catalogueGeneration_ingredientLinks from "../lib/catalogueGeneration/ingredientLinks.js";
+import type * as lib_catalogueGeneration_ingredientMatching from "../lib/catalogueGeneration/ingredientMatching.js";
 import type * as lib_catalogueGeneration_models from "../lib/catalogueGeneration/models.js";
 import type * as lib_catalogueGeneration_pipeline from "../lib/catalogueGeneration/pipeline.js";
 import type * as lib_catalogueGeneration_prompts from "../lib/catalogueGeneration/prompts.js";
@@ -118,6 +119,7 @@ declare const fullApi: ApiFromModules<{
   "lib/catalogueGeneration/contracts": typeof lib_catalogueGeneration_contracts;
   "lib/catalogueGeneration/errors": typeof lib_catalogueGeneration_errors;
   "lib/catalogueGeneration/ingredientLinks": typeof lib_catalogueGeneration_ingredientLinks;
+  "lib/catalogueGeneration/ingredientMatching": typeof lib_catalogueGeneration_ingredientMatching;
   "lib/catalogueGeneration/models": typeof lib_catalogueGeneration_models;
   "lib/catalogueGeneration/pipeline": typeof lib_catalogueGeneration_pipeline;
   "lib/catalogueGeneration/prompts": typeof lib_catalogueGeneration_prompts;

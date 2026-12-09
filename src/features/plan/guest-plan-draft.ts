@@ -332,7 +332,13 @@ export async function createGuestPlanDraftWithMeal({
     true,
   );
   return store.runMutation((raw) => {
-    const existing = parseGuestDraft(raw, selected);
+    // Another tab can create a valid draft using a revision absent from this
+    // tab's loaded catalogue. Validate its own references before replacing it.
+    const references = storedGuestPlanDraftMealReferences(raw);
+    const existing =
+      references === null
+        ? null
+        : readGuestDraft(raw, { catalogueMeals: references });
     if (existing && existing.claim?.completedAt === undefined)
       throw new Error(
         "This draft changed. Reopen Plan this meal to review it.",

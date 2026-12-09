@@ -17,12 +17,16 @@ export function invalidateEditedIngredientUses(
   const previousLines = new Map(
     previous.ingredients.map((line) => [line.id, line]),
   );
-  // Added or renamed lines can introduce mentions in previously empty lists.
-  // Coverage must be reconsidered even when no existing use points at that ID.
-  const coverageChanged = next.ingredients.some((line) => {
-    const before = previousLines.get(line.id);
-    return !before || before.name !== line.name || before.group !== line.group;
-  });
+  // Adding, removing or renaming lines can change previously empty coverage.
+  // Reconsider it even when no existing use points at the changed ID.
+  const coverageChanged =
+    next.ingredients.length !== previous.ingredients.length ||
+    next.ingredients.some((line) => {
+      const before = previousLines.get(line.id);
+      return (
+        !before || before.name !== line.name || before.group !== line.group
+      );
+    });
   const changedLines = new Set(
     next.ingredients
       .filter((line) => {

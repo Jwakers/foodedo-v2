@@ -198,3 +198,29 @@ test("ingredient popovers show scaled quantities and dismiss without changing th
   await page.getByRole("button", { name: "Back to cooking" }).click();
   await expect(page.getByText("Step 2 of 3")).toBeVisible();
 });
+
+for (const width of [390, 1280])
+  test(`ingredients header stays visible while scrolling at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto("https://cook.fixture/?long");
+    await page
+      .getByRole("button", { name: "I’m ready, start cooking" })
+      .click();
+    await page.getByRole("button", { name: "Show ingredients" }).click();
+    const heading = page.getByRole("heading", {
+      name: "Ingredients",
+      exact: true,
+    });
+    const header = heading.locator("..");
+    await page
+      .getByText("extra ingredient 30", { exact: true })
+      .scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(500);
+    expect((await header.boundingBox())!.y).toBeCloseTo(0, 0);
+    await expect(heading).toBeInViewport();
+    await expect(header).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await page.getByRole("button", { name: "Back to cooking" }).click();
+    await expect(page.getByText("Step 1 of 3")).toBeVisible();
+  });

@@ -1,5 +1,7 @@
 "use client";
 
+import { useCallback, useRef, useState } from "react";
+
 import {
   shoppingSourceMealCount,
   shoppingSourceGroups,
@@ -101,14 +103,29 @@ export function IngredientSourcesDrawer({
   item: ShoppingItem | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onRemoveItem: (item: ShoppingItem) => void | Promise<void>;
+  onRemoveItem: (
+    item: ShoppingItem,
+    afterClose: Promise<void>,
+  ) => void | Promise<void>;
 }) {
   const { isHousehold } = useHouseholdSpace();
+  // Keep the selected content in place until the exit animation finishes.
+  const [lastItem, setLastItem] = useState(item);
+  if (item && item !== lastItem) setLastItem(item);
+  const displayedItem = item ?? lastItem;
+  const resolveClosed = useRef<(() => void) | null>(null);
+  const contentRef = useCallback((node: HTMLDivElement | null) => {
+    if (node === null) {
+      // Radix unmounts the content after its exit animation, or on navigation.
+      resolveClosed.current?.();
+      resolveClosed.current = null;
+    }
+  }, []);
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="max-h-[min(92dvh,52rem)]">
-        {item ? (
-          <RecipePreviewStack key={item._id}>
+      <DrawerContent ref={contentRef} className="max-h-[min(92dvh,52rem)]">
+        {displayedItem ? (
+          <RecipePreviewStack key={displayedItem._id}>
             {(openRecipe) => (
               <>
                 <DrawerHeader className="flex-col items-stretch gap-1.5 pt-1 pb-5">
@@ -116,27 +133,27 @@ export function IngredientSourcesDrawer({
                     Used for
                   </p>
                   <DrawerTitle className="text-32 font-bold">
-                    {item.displayName}
+                    {displayedItem.displayName}
                   </DrawerTitle>
                   <DrawerDescription className="text-14">
-                    {shoppingSourceMealCount(item.sources) === 1
+                    {shoppingSourceMealCount(displayedItem.sources) === 1
                       ? "Used by 1 meal in this week’s plan."
-                      : `Combined from ${shoppingSourceMealCount(item.sources)} meals in this week’s plan.`}
+                      : `Combined from ${shoppingSourceMealCount(displayedItem.sources)} meals in this week’s plan.`}
                   </DrawerDescription>
                 </DrawerHeader>
                 <DrawerBody className="pb-7">
-                  {item.isFromIngredientsToUse ? (
+                  {displayedItem.isFromIngredientsToUse ? (
                     <p className="pb-4 text-14 leading-5 text-graphite">
                       You said you have this. The quantities are the full recipe
                       amounts. Check what you have and buy a top-up if needed.
                     </p>
                   ) : null}
                   <ul className="-mx-page-inline border-t border-border">
-                    {shoppingSourceGroups(item.sources).map(
+                    {shoppingSourceGroups(displayedItem.sources).map(
                       (sources, index) => {
                         const source = sources[0]!;
                         const amounts = shoppingSourceAmounts(
-                          item.name,
+                          displayedItem.name,
                           sources,
                         );
                         return (
@@ -186,7 +203,13 @@ export function IngredientSourcesDrawer({
                   <Button
                     variant="secondary"
                     className="mt-5 w-full"
-                    onClick={() => void onRemoveItem(item)}
+                    onClick={() => {
+                      if (resolveClosed.current) return;
+                      const afterClose = new Promise<void>((resolve) => {
+                        resolveClosed.current = resolve;
+                      });
+                      void onRemoveItem(displayedItem, afterClose);
+                    }}
                   >
                     Remove from list
                   </Button>

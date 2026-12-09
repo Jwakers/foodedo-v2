@@ -362,3 +362,82 @@ test("generation, revision and import classification share the full protein cate
   );
   expect(recipeSchema.shape.proteinCategory.parse("turkey")).toBe("turkey");
 });
+
+test("ingredient matching routes to the cheap configured model without reasoning and retains telemetry", async () => {
+  provider.generateText.mockResolvedValue({
+    ...valid,
+    response: { modelId: "openai/gpt-4.1-mini" },
+  });
+  const events: ModelEvent[] = [];
+  const client = gatewayGenerationClient(
+    generationConfig,
+    Date.now() + 120_000,
+    async (e) => {
+      events.push(e);
+    },
+  );
+  await client.text(
+    "ingredient_matching",
+    z.object({ dish: z.string() }),
+    "match",
+    {},
+  );
+  expect(provider.generateText).toHaveBeenCalledWith(
+    expect.objectContaining({
+      model: generationConfig.ingredientLinkModel,
+      maxOutputTokens: 5000,
+      maxRetries: 0,
+      providerOptions: undefined,
+    }),
+  );
+  expect(events[0]).toMatchObject({
+    role: "ingredient_matching",
+    requestedModel: generationConfig.ingredientLinkModel,
+    resolvedModel: "openai/gpt-4.1-mini",
+    costUsd: 0.012,
+    outcome: "succeeded",
+  });
+});
+
+test("matching shares the run call budget and cannot start an extra provider request", async () => {
+  provider.generateText.mockResolvedValue(valid);
+  const client = gatewayGenerationClient(
+    { ...generationConfig, maxTextCalls: 1 },
+    Date.now() + 120_000,
+    async () => {},
+  );
+  await client.text("authoring", z.object({ dish: z.string() }), "write", {});
+  await expect(
+    client.text(
+      "ingredient_matching",
+      z.object({ dish: z.string() }),
+      "match",
+      {},
+    ),
+  ).rejects.toThrow("Model call limit reached");
+  expect(provider.generateText).toHaveBeenCalledOnce();
+});
+
+test("matching respects the remaining deadline and historical configurations without a link model", async () => {
+  vi.useFakeTimers();
+  const timeout = vi
+    .spyOn(AbortSignal, "timeout")
+    .mockImplementation(() => new AbortController().signal);
+  provider.generateText.mockResolvedValue(valid);
+  const client = gatewayGenerationClient(
+    { ...generationConfig, ingredientLinkModel: undefined },
+    Date.now() + 5_000,
+    async () => {},
+  );
+  await client.text(
+    "ingredient_matching",
+    z.object({ dish: z.string() }),
+    "match",
+    {},
+  );
+  expect(timeout).toHaveBeenCalledWith(5_000);
+  expect(provider.generateText.mock.calls[0][0]).toMatchObject({
+    model: "openai/gpt-4.1-mini",
+    providerOptions: undefined,
+  });
+});

@@ -63,6 +63,17 @@ if (new URLSearchParams(location.search).has("ambiguous")) {
   });
   input.steps[0]!.text = "Add coriander and fry for 30 seconds.";
 }
+if (new URLSearchParams(location.search).has("long")) {
+  input.ingredients.push(
+    ...Array.from({ length: 30 }, (_, index) => ({
+      id: `extra-${index}`,
+      name: `extra ingredient ${index + 1}`,
+      quantity: "1",
+      unit: "g",
+      shoppingCategory: "pantry" as const,
+    })),
+  );
+}
 function Fixture() {
   const [meal, setMeal] = useState<CatalogueMeal>(() => ({
     id: "cook-fixture",

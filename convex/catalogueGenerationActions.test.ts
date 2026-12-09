@@ -269,6 +269,7 @@ test("catalogue improvement action passes the request through review and authori
     "culinary_review",
     "authoring",
     "culinary_review",
+    "ingredient_matching",
   ]);
   expect(provider.text.mock.calls[1][3]).toMatchObject({
     administratorRequest: "Make the sauce more reliable",

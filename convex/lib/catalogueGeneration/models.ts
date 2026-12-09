@@ -81,6 +81,17 @@ export const recipeSchema = z.object({
     )
     .max(10),
 });
+// Culinary writing omits annotations; the targeted model runs after final edits.
+export const culinaryRecipeSchema = recipeSchema.extend({
+  steps: z
+    .array(recipeSchema.shape.steps.element.omit({ ingredientUses: true }))
+    .min(2)
+    .max(30),
+});
+export const culinaryAuthoredSchema = z.object({
+  recipe: culinaryRecipeSchema,
+  tags: tagsSchema,
+});
 export const authoredSchema = z.object({
   recipe: recipeSchema,
   tags: tagsSchema,
@@ -100,16 +111,25 @@ export const reviewSchema = z.object({
 export const repairSchema = authoredSchema.extend({
   findings: z.array(findingSchema).max(25),
 });
+export const culinaryRepairSchema = culinaryAuthoredSchema.extend({
+  findings: z.array(findingSchema).max(25),
+});
 export const enrichmentSchema = z.object({
   rows: z.array(z.object({ key: z.string(), tags: tagsSchema })).max(5),
 });
 export function recipeContent(
-  recipe: z.infer<typeof recipeSchema>,
+  recipe: z.infer<typeof recipeSchema> | z.infer<typeof culinaryRecipeSchema>,
   previousSteps?: readonly RecipeStep[],
 ): RecipeContent {
   return {
     ...recipe,
-    steps: uniqueGeneratedTimerIds(recipe.steps, previousSteps),
+    steps: uniqueGeneratedTimerIds(
+      recipe.steps.map((step) => ({
+        ...step,
+        ingredientUses: "ingredientUses" in step ? step.ingredientUses : [],
+      })),
+      previousSteps,
+    ),
     ingredients: recipe.ingredients.map(({ unit, note, ...line }) => ({
       ...line,
       ...(unit ? { unit } : {}),
@@ -170,11 +190,16 @@ export function gatewayGenerationClient(
       await onPhase?.(role);
       const started = Date.now();
       if (started >= deadline) throw new Error("Generation deadline reached.");
-      const configuredTimeout =
-        role === "authoring" ||
-        role === "targeted_repair" ||
-        role === "ingredient_link_authoring" ||
-        role === "ingredient_link_repair"
+      const matching = role === "ingredient_matching";
+      const model = matching
+        ? (config.ingredientLinkModel ?? "openai/gpt-4.1-mini")
+        : config.textModel;
+      const configuredTimeout = matching
+        ? 60_000
+        : role === "authoring" ||
+            role === "targeted_repair" ||
+            role === "ingredient_link_authoring" ||
+            role === "ingredient_link_repair"
           ? (config.textCallTimeoutMs ?? 90_000)
           : (config.reviewCallTimeoutMs ?? 90_000);
       const remaining = deadline - Date.now();
@@ -182,28 +207,31 @@ export function gatewayGenerationClient(
       const signal = AbortSignal.timeout(timeoutMs);
       let event: ModelEvent = {
         role,
-        requestedModel: config.textModel,
-        resolvedModel: config.textModel,
+        requestedModel: model,
+        resolvedModel: model,
         durationMs: 0,
         outcome: "failed",
       };
       try {
         const result = await generateText({
-          model: config.textModel,
+          model,
           maxRetries: 0,
-          maxOutputTokens: config.maxOutputTokens,
+          maxOutputTokens: matching ? 5_000 : config.maxOutputTokens,
           abortSignal: signal,
           system,
           prompt: JSON.stringify(input),
           output: Output.object({ schema }),
-          providerOptions: {
-            openai: {
-              reasoningEffort:
-                role === "selection"
-                  ? (config.selectionReasoningEffort ?? config.reasoningEffort)
-                  : config.reasoningEffort,
-            },
-          },
+          providerOptions: matching
+            ? undefined
+            : {
+                openai: {
+                  reasoningEffort:
+                    role === "selection"
+                      ? (config.selectionReasoningEffort ??
+                        config.reasoningEffort)
+                      : config.reasoningEffort,
+                },
+              },
         });
         event = {
           ...event,
@@ -363,8 +391,23 @@ export const revisionRepairSchema = revisionSchema.extend({
   findings: z.array(findingSchema).max(25),
 });
 
+export const culinaryRevisionRecipeSchema = revisionRecipeSchema.extend({
+  steps: z
+    .array(revisionStep.omit({ ingredientUses: true }))
+    .min(2)
+    .max(30),
+});
+export const culinaryRevisionSchema = revisionSchema.extend({
+  recipe: culinaryRevisionRecipeSchema,
+});
+export const culinaryRevisionRepairSchema = culinaryRevisionSchema.extend({
+  findings: z.array(findingSchema).max(25),
+});
+
 export function revisedRecipeContent(
-  recipe: z.infer<typeof revisionRecipeSchema>,
+  recipe:
+    | z.infer<typeof revisionRecipeSchema>
+    | z.infer<typeof culinaryRevisionRecipeSchema>,
   previousSteps?: readonly RecipeStep[],
 ): RecipeContent {
   const content = recipeContent(recipe, previousSteps);

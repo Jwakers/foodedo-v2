@@ -182,10 +182,14 @@ export function usePlanThisMeal({
       toast.success("Plan created with this meal");
     } catch (error) {
       console.error("Failed to create a plan with this meal.", error);
+      const draftChanged =
+        error instanceof Error &&
+        error.message.startsWith("This draft changed.");
+      if (draftChanged) await refreshStoredReferences();
+      if (getDraftSpaceKey() !== store.key) return;
       setDestinations(null);
       toast.error(
-        error instanceof Error &&
-          error.message.startsWith("This draft changed.")
+        draftChanged
           ? "A draft was created elsewhere. Reopen Plan this meal to add to it."
           : "Foodedo couldn’t create your plan. Check storage access and try again.",
       );

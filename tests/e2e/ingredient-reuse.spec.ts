@@ -340,3 +340,23 @@ test("returning from a recipe preserves a long ingredient breakdown's scroll pos
     ),
   ).toBe(true);
 });
+
+test("Alfredo and peri-peri wraps show chicken as one shared ingredient", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("https://reuse.fixture/?chicken");
+  await page
+    .getByRole("button", { name: "See shared ingredients across your plan" })
+    .click();
+  const drawer = page.getByRole("dialog");
+  await expect(
+    drawer.getByRole("heading", { name: "500 g chicken breasts", exact: true }),
+  ).toBeVisible();
+  await expect(
+    drawer.getByRole("button", { name: /Chicken Alfredo Pasta/ }),
+  ).toContainText("200 g chicken breasts");
+  await expect(
+    drawer.getByRole("button", { name: /Peri-Peri Chicken Wraps/ }),
+  ).toContainText("300 g chicken breasts");
+});

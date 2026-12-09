@@ -288,3 +288,91 @@ test("switching households dismisses the previous destination", async ({
     .evaluate((el: HTMLButtonElement) => el.click());
   await expect(dialog(page)).toBeHidden();
 });
+
+test("a concurrent historical draft survives create confirmation and can be used after reopening", async ({
+  page,
+}) => {
+  await open(page, "empty");
+  await page
+    .getByRole("button", {
+      name: "Create older draft elsewhere",
+      includeHidden: true,
+    })
+    .evaluate((el: HTMLButtonElement) => el.click());
+  await expect
+    .poll(async () => (await draft(page)).mealChoices[0].catalogueVersion)
+    .toBe(2);
+  const before = await draft(page);
+  await dialog(page)
+    .getByRole("button", { name: "Create plan and add meal", exact: true })
+    .click();
+  await expect(
+    page.getByText(
+      "A draft was created elsewhere. Reopen Plan this meal to add to it.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  expect(await draft(page)).toEqual(before);
+  await page
+    .getByRole("button", { name: "Plan this meal", exact: true })
+    .click();
+  await expect(
+    page.getByText("Meal added to your plan", { exact: true }),
+  ).toBeVisible();
+  const after = await draft(page);
+  expect(after.mealChoices.slice(0, 3)).toEqual(before.mealChoices);
+  expect(after.mealChoices[3].catalogueMealId).toBe("meal-17");
+});
+
+test("switching spaces loads the destination draft's historical recipe references", async ({
+  page,
+}) => {
+  await page.goto("https://planner.fixture/?empty&draft");
+  await expect(
+    page.getByRole("button", { name: "Plan this meal", exact: true }),
+  ).toBeEnabled();
+  const household = await draft(page);
+  const personal = {
+    ...household,
+    mealChoices: household.mealChoices.map((choice) => ({
+      ...choice,
+      catalogueVersion: 2,
+    })),
+  };
+  await page.evaluate(
+    (personal) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open("foodedo", 3);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction("guest-drafts", "readwrite");
+          tx.objectStore("guest-drafts").put(personal, "fixture-alice:private");
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => {
+            db.close();
+            reject(tx.error);
+          };
+        };
+      }),
+    personal,
+  );
+  // Keep the fixture from reseeding the new scope; use its existing stored draft.
+  await page.evaluate(() => history.replaceState({}, "", "?empty"));
+  await page
+    .getByRole("button", { name: "Private space", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Plan this meal", exact: true })
+    .click();
+  await expect(
+    page.getByText("Meal added to your plan", { exact: true }),
+  ).toBeVisible();
+  const after = await draft(page, "fixture-alice:private");
+  expect(after.mealChoices.slice(0, 3)).toEqual(personal.mealChoices);
+  expect(after.mealChoices[3].catalogueMealId).toBe("meal-17");
+  expect(await draft(page)).toEqual(household);
+});

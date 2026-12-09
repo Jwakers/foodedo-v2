@@ -290,7 +290,10 @@ function ReadyShoppingListPage({
     }
   }
 
-  async function handleRemoveItem(item: ShoppingItem) {
+  async function handleRemoveItem(
+    item: ShoppingItem,
+    afterClose: Promise<void>,
+  ) {
     setSelectedItemId(null);
     try {
       const result =
@@ -302,6 +305,7 @@ function ReadyShoppingListPage({
             })
           : await removeItem({ ...spaceArgs, itemId: item._id });
       if (result.status !== "updated") throw new Error("Item is unavailable");
+      await afterClose;
       toast(
         `${item.displayName} removed · ${isHousehold ? "Household" : "Private"}`,
         {
@@ -336,6 +340,7 @@ function ReadyShoppingListPage({
       );
     } catch (error) {
       console.error("Failed to remove a shopping item.", error);
+      await afterClose;
       toast.error("That item couldn’t be removed. Try again.");
     }
   }

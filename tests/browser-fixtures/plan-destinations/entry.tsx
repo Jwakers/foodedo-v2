@@ -64,6 +64,23 @@ function App() {
       >
         Change draft elsewhere
       </button>
+      <button
+        onClick={async () => {
+          await createIndexedDbGuestDraftStore().write(
+            createGuestDraft({
+              planStartDate: "2030-11-01",
+              planDays: 3,
+              now: 100,
+              catalogueMeals: meals.slice(0, 10).map((meal) => ({
+                catalogueMealId: meal.id,
+                catalogueVersion: 2,
+              })),
+            }),
+          );
+        }}
+      >
+        Create older draft elsewhere
+      </button>
       <main className="px-page-inline py-8">
         {ready ? <PlanThisMeal meal={meals[17]} /> : <p>Loading…</p>}
       </main>

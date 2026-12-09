@@ -40,12 +40,14 @@ independent. Allergy filtering happens before automatic selection; reuse cannot
 reintroduce an excluded meal.
 
 `ingredient-reuse.ts` owns a deliberately narrow whole-name allowlist, using
-Shopping's existing alias and category identities. Conflicting frozen, dried,
+Shopping's existing alias and category identities. Chicken breast and breast
+fillets now share an explicit identity and qualify for reuse alongside the
+existing produce and dairy allowlist. Conflicting frozen, dried,
 tinned and other product-form qualifiers are excluded. Unknown ingredients stay
 valid without earning reuse points. Read models carry only matching ingredient
 lines as optional derived `reuseIngredients`; authored recipes, plan storage and
 schema are unchanged. Saved plans use their owned recipe snapshots, including
-imports and edited catalogue copies, rather than public revisions for quantities.
+imports and catalogue snapshots, rather than public revisions for quantities.
 
 Review and Week expose one **Shared ingredients** sheet when at least two
 distinct meals share a recognised ingredient. Totals use the existing serving

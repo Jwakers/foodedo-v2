@@ -1,4 +1,5 @@
 "use node";
+import { withoutIngredientLinks } from "./lib/catalogueGeneration/ingredientMatching";
 import { v } from "convex/values";
 import { internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
@@ -171,7 +172,7 @@ export const process = internalAction({
           reviewSchema,
           REVIEW_PROMPT,
           {
-            recipe: proposal.content,
+            recipe: withoutIngredientLinks(proposal.content),
             tags: proposal.tags,
             ...culinaryComparisons(proposal.content, meals),
           },

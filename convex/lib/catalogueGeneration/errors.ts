@@ -1,4 +1,5 @@
 const phaseLabels: Record<string, string> = {
+  ingredient_matching: "Ingredient matching",
   authoring: "Recipe writing",
   culinary_review: "Culinary review",
   selection: "Recipe selection",

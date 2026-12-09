@@ -13,7 +13,11 @@ drafts without the optional field continue to work.
 
 `ingredient-helpers.ts` uses Shopping's whole-name alias and category identity.
 Product forms remain distinct; unsupported matches are omitted rather than
-invented. Catalogue summaries carry derived ingredient names; saved slots use
+invented. Chicken breast/breasts and chicken breast fillet/fillets share one
+explicit identity. The shared-ingredient summary includes this cut alongside its
+existing produce/dairy list; other cuts and cooked, frozen or prepared meat do
+not gain an inferred match. Recipe wording remains authored; equivalent Shopping
+quantities use the common identity and retain separate recipe sources. Catalogue summaries carry derived ingredient names; saved slots use
 owned recipe snapshots. Automatic selection favours ingredient coverage while
 retaining eligibility, allergy assistance and the existing selection rules.
 The active week’s **Edit this week** drawer reuses the picker in an internal pane.

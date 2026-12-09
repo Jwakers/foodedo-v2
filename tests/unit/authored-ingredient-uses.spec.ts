@@ -315,3 +315,30 @@ test("adding an ingredient invalidates unchanged authored coverage, including em
     updated.steps[0].ingredientMapping?.references[0].ingredientIds,
   ).toEqual(["salt"]);
 });
+
+test("removing an ingredient invalidates empty coverage when a mention becomes unambiguous", () => {
+  const previous = prepareRecipeContent({
+    title: "Coriander",
+    proteinCategory: "meat-free",
+    ingredients: [
+      {
+        id: "fresh",
+        name: "fresh coriander",
+        shoppingCategory: "fruit_and_veg",
+      },
+      { id: "ground", name: "ground coriander", shoppingCategory: "pantry" },
+    ],
+    steps: [{ id: "step", text: "Add coriander.", ingredientUses: [] }],
+  });
+  const edited = structuredClone(previous);
+  edited.ingredients = edited.ingredients.filter(
+    (line) => line.id !== "ground",
+  );
+  const updated = prepareRecipeContent(
+    invalidateEditedIngredientUses(previous, edited),
+  );
+  expect(updated.steps[0].ingredientUses).toBeUndefined();
+  expect(
+    updated.steps[0].ingredientMapping?.references[0].ingredientIds,
+  ).toEqual(["fresh"]);
+});

@@ -12,7 +12,11 @@ import {
   photographyPrompt,
   improveProposal,
 } from "./pipeline";
-import { recipeSchema, type GenerationClient } from "./models";
+import {
+  recipeSchema,
+  culinaryRecipeSchema,
+  type GenerationClient,
+} from "./models";
 const recipe = {
   title: "Tomato and lentil pasta",
   description: "A satisfying weeknight meal.",
@@ -70,8 +74,24 @@ const tags = {
 };
 function fakeClient(outputs: unknown[], roles: string[]): GenerationClient {
   return {
-    async text(role, schema) {
+    async text(role, schema, _system, input) {
       roles.push(role);
+      if (role === "ingredient_matching") {
+        const payload = input as {
+          ingredients: { name: string }[];
+          steps: { step: number; text: string }[];
+        };
+        return schema.parse({
+          steps: payload.steps.map((step) => ({
+            step: step.step,
+            matches: payload.ingredients.flatMap((line, ingredient) =>
+              step.text.includes(line.name)
+                ? [{ ingredient, quote: line.name }]
+                : [],
+            ),
+          })),
+        });
+      }
       if (!outputs.length) throw new Error("Unexpected extra call");
       return schema.parse(outputs.shift());
     },
@@ -87,59 +107,32 @@ const core = {
   preheat: undefined,
 };
 
-test("invalid authored quotes go through the bounded repair path and valid links survive", async () => {
+test("ingredient annotations run after culinary review without rewriting recipe text", async () => {
   const roles: string[] = [];
-  const valid = {
-    ...recipe,
-    steps: recipe.steps.map((step, index) => ({
-      ...step,
-      ingredientUses: [
-        {
-          ingredientId: index === 0 ? "pasta" : "lentils",
-          quote: index === 0 ? "pasta" : "lentils",
-          occurrence: 1,
-          usage: "whole",
-          optional: false,
-        },
-      ],
-    })),
-  };
-  const invalid = {
-    ...valid,
-    steps: valid.steps.map((step, index) =>
-      index === 0
-        ? {
-            ...step,
-            ingredientUses: [
-              { ...step.ingredientUses[0], quote: "missing ingredient phrase" },
-            ],
-          }
-        : step,
-    ),
-  };
   const result = await generateProposal(
-    fakeClient(
-      [
-        { recipe: invalid, tags },
-        { findings: [] },
-        { recipe: valid, tags, findings: [] },
-      ],
-      roles,
-    ),
+    fakeClient([{ recipe, tags }, { findings: [] }], roles),
     [],
     undefined,
     "Tomato and lentil pasta",
   );
-  expect(roles).toEqual(["authoring", "culinary_review", "targeted_repair"]);
-  expect(
-    validateGeneratedRecipe(result.content).content.steps[0].ingredientMapping,
-  ).toMatchObject({
+  expect(roles).toEqual([
+    "authoring",
+    "culinary_review",
+    "ingredient_matching",
+  ]);
+  expect(result.content.steps.map((s) => s.text)).toEqual(
+    recipe.steps.map((s) => s.text),
+  );
+  expect(result.content.steps[0].ingredientMapping).toMatchObject({
     origin: "authored",
-    references: [{ ingredientIds: ["pasta"], status: "resolved" }],
+    references: [{ ingredientIds: ["pasta"], usage: "recipe_total" }],
   });
+  expect(culinaryRecipeSchema.parse(recipe).steps[0]).not.toHaveProperty(
+    "ingredientUses",
+  );
 });
 
-test("new AI steps require authored ingredient-use lists, including explicit empty lists", () => {
+test("the legacy authored schema still validates required ingredient-use arrays", () => {
   const missing = structuredClone(recipe);
   Reflect.deleteProperty(missing.steps[0], "ingredientUses");
   expect(recipeSchema.safeParse(missing).success).toBe(false);
@@ -208,7 +201,7 @@ test("invalid, missing and implausible quantities block cookability", () => {
   }
   expect(() => recipeSchema.parse({ ...recipe, servings: 0 })).toThrow();
 });
-test("successful generation makes three calls, one proposal and no image", async () => {
+test("successful generation makes four bounded calls, one proposal and no image", async () => {
   const roles: string[] = [];
   const result = await generateProposal(
     fakeClient(
@@ -221,7 +214,12 @@ test("successful generation makes three calls, one proposal and no image", async
     ),
     [],
   );
-  expect(roles).toEqual(["selection", "authoring", "culinary_review"]);
+  expect(roles).toEqual([
+    "selection",
+    "authoring",
+    "culinary_review",
+    "ingredient_matching",
+  ]);
   expect(result.content.title).toBe(recipe.title);
   expect(result.content.servingScaling).toBe("safe");
 });
@@ -245,7 +243,7 @@ test.each([
     [],
   );
   expect(result.findings).toEqual([]);
-  expect(roles).toHaveLength(4);
+  expect(roles).toHaveLength(5);
 });
 test("unresolved issues fail without an unbounded repair loop", async () => {
   const issue = {
@@ -281,7 +279,11 @@ test("regeneration retains concept and photography uses complete approved recipe
     },
   );
   expect(result.concept).toBe("Keep this dish");
-  expect(roles).toEqual(["authoring", "culinary_review"]);
+  expect(roles).toEqual([
+    "authoring",
+    "culinary_review",
+    "ingredient_matching",
+  ]);
   expect(photographyPrompt(result.content)).toContain("lentils");
   expect(photographyPrompt(result.content)).toContain("16:9");
 });
@@ -329,7 +331,11 @@ test("an administrator request skips selection and catalogue context, retaining 
     undefined,
     "  Please make a rustic lentil pasta  ",
   );
-  expect(roles).toEqual(["authoring", "culinary_review"]);
+  expect(roles).toEqual([
+    "authoring",
+    "culinary_review",
+    "ingredient_matching",
+  ]);
   expect(inputs[0]).toMatchObject({
     administratorRequest: "Please make a rustic lentil pasta",
   });
@@ -494,9 +500,13 @@ test("catalogue improvement honours a focused request and independently reviews 
     "culinary_review",
     "authoring",
     "culinary_review",
+    "ingredient_matching",
   ]);
   expect(calls[1].input).toMatchObject({
-    originalRecipe: core,
+    originalRecipe: expect.objectContaining({
+      title: core.title,
+      ingredients: core.ingredients,
+    }),
     administratorRequest: "Use a roux to thicken the sauce",
   });
   expect(calls[2].input).toMatchObject({
@@ -609,6 +619,7 @@ test("four pending recipes reach gap selection, authoring and culinary duplicate
     "selection",
     "authoring",
     "culinary_review",
+    "ingredient_matching",
   ]);
   expect(calls[0].input).toMatchObject({
     statistics: { total: 4, classified: 3 },
@@ -660,7 +671,12 @@ test("new authoring and targeted repair retain authored timers", async () => {
     undefined,
     "Pasta",
   );
-  expect(roles).toEqual(["authoring", "culinary_review", "targeted_repair"]);
+  expect(roles).toEqual([
+    "authoring",
+    "culinary_review",
+    "targeted_repair",
+    "ingredient_matching",
+  ]);
   expect(result.content.steps[0].timerCues).toEqual(recipe.steps[0].timerCues);
 });
 
@@ -700,7 +716,12 @@ test("a missing timer finding enriches an existing recipe instead of taking the 
     tags,
     [],
   );
-  expect(roles).toEqual(["culinary_review", "authoring", "culinary_review"]);
+  expect(roles).toEqual([
+    "culinary_review",
+    "authoring",
+    "culinary_review",
+    "ingredient_matching",
+  ]);
   expect(result.content.steps[0].timerCues).toEqual(recipe.steps[0].timerCues);
   expect(result.content.steps.map((step) => step.text)).toEqual(
     original.steps.map((step) => step.text),
@@ -770,8 +791,13 @@ for (const stage of ["authoring", "targeted_repair"] as const) {
     );
     expect(roles).toEqual(
       stage === "authoring"
-        ? ["authoring", "culinary_review"]
-        : ["authoring", "culinary_review", "targeted_repair"],
+        ? ["authoring", "culinary_review", "ingredient_matching"]
+        : [
+            "authoring",
+            "culinary_review",
+            "targeted_repair",
+            "ingredient_matching",
+          ],
     );
     expect(result.content.steps.flatMap((step) => step.timerCues)).toEqual([
       { id: "cook", label: "Pasta", durationSeconds: 600 },
@@ -858,6 +884,7 @@ for (const repair of [false, true]) {
       "authoring",
       "culinary_review",
       ...(repair ? ["targeted_repair"] : []),
+      "ingredient_matching",
     ]);
     expect(result.content.steps[0].timerCues?.[0]).toEqual({
       id: "cook-2",
@@ -888,7 +915,11 @@ test("regeneration preserves the existing timer owner when the model reuses its 
     [],
     { concept: "Pasta", rationale: "Existing concept", content: previous },
   );
-  expect(roles).toEqual(["authoring", "culinary_review"]);
+  expect(roles).toEqual([
+    "authoring",
+    "culinary_review",
+    "ingredient_matching",
+  ]);
   expect(result.content.steps[0].timerCues?.[0].id).toBe("cook-2");
   expect(result.content.steps[1].timerCues).toEqual(
     previous.steps[1].timerCues,
@@ -991,4 +1022,110 @@ test("photo guidance is quoted separately from the authoritative recipe without 
   expect(() =>
     photographyPrompt(core, "natural-food-v5", "x".repeat(2001)),
   ).toThrow("2,000");
+});
+
+test("a matching provider failure retains culinary work without another repair call", async () => {
+  const roles: string[] = [];
+  const client: GenerationClient = {
+    async text(role, schema) {
+      roles.push(role);
+      if (role === "authoring") return schema.parse({ recipe, tags });
+      if (role === "culinary_review") return schema.parse({ findings: [] });
+      throw new Error("Matching provider unavailable");
+    },
+    async image() {
+      throw new Error("Unexpected image call");
+    },
+  };
+  const result = await generateProposal(client, [], undefined, "Lentil pasta");
+  expect(roles).toEqual([
+    "authoring",
+    "culinary_review",
+    "ingredient_matching",
+  ]);
+  expect(result.content.steps.map((s) => s.text)).toEqual(
+    recipe.steps.map((s) => s.text),
+  );
+  expect(result.findings).toEqual([
+    expect.objectContaining({ area: "ingredient_links", blocking: false }),
+  ]);
+  expect(
+    validateGeneratedRecipe(result.content).findings.some((f) => f.blocking),
+  ).toBe(false);
+});
+
+test("the matching pass sees only the final repaired method and preserves its timers", async () => {
+  const revised = {
+    ...recipe,
+    steps: recipe.steps.map((s, i) => ({
+      ...s,
+      text: i === 0 ? "Cook the pasta for 10 minutes." : s.text,
+    })),
+  };
+  const roles: string[] = [];
+  const client: GenerationClient = {
+    async text(role, schema, _policy, input) {
+      roles.push(role);
+      if (role === "authoring") return schema.parse({ recipe, tags });
+      if (role === "culinary_review")
+        return schema.parse({
+          findings: [
+            { area: "method", message: "Clarify cooking.", blocking: true },
+          ],
+        });
+      if (role === "targeted_repair")
+        return schema.parse({ recipe: revised, tags, findings: [] });
+      expect(input).toMatchObject({
+        steps: [
+          { step: 0, text: revised.steps[0].text },
+          { step: 1, text: revised.steps[1].text },
+        ],
+      });
+      return schema.parse({
+        steps: [{ step: 0, matches: [{ ingredient: 1, quote: "pasta" }] }],
+      });
+    },
+    async image() {
+      throw new Error("Unexpected image call");
+    },
+  };
+  const result = await generateProposal(client, [], undefined, "Lentil pasta");
+  expect(roles).toEqual([
+    "authoring",
+    "culinary_review",
+    "targeted_repair",
+    "ingredient_matching",
+  ]);
+  expect(result.content.steps[0].text).toBe(revised.steps[0].text);
+  expect(result.content.steps[0].timerCues).toEqual(recipe.steps[0].timerCues);
+  expect(result.content.steps[0].ingredientUses?.[0]).toMatchObject({
+    ingredientId: "pasta",
+  });
+});
+
+test("unchanged culinary review preserves existing accepted ingredient links", async () => {
+  const original = validateGeneratedRecipe({
+    ...core,
+    steps: core.steps.map((s, i) => ({
+      ...s,
+      ingredientUses: [
+        {
+          ingredientId: i === 0 ? "pasta" : "lentils",
+          quote: i === 0 ? "pasta" : "lentils",
+          occurrence: 1,
+          usage: "recipe_total",
+          optional: false,
+        },
+      ],
+    })),
+  }).content;
+  const roles: string[] = [];
+  const result = await improveProposal(
+    fakeClient([{ findings: [] }], roles),
+    original,
+    tags,
+    [],
+  );
+  expect(roles).toEqual(["culinary_review"]);
+  expect(result.content).toEqual(original);
 });

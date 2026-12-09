@@ -237,3 +237,49 @@ test("unmatched ingredient forms still count in the percentage denominator", asy
     sharedPlanIngredientMatch(meal, [pepper, spinach].map(planIngredientKey)),
   ).toEqual({ count: 1, fraction: 0.5 });
 });
+
+test("chicken breast aliases match plan filters without collapsing other cuts or categories", () => {
+  const breast = {
+    name: "chicken breast",
+    shoppingCategory: "meat_and_fish" as const,
+  };
+  const key = planIngredientKey(breast);
+  for (const name of [
+    "chicken breast",
+    "chicken breasts",
+    "chicken breast fillet",
+    "chicken breast fillets",
+  ]) {
+    expect(
+      matchesIngredientKeys(
+        {
+          ingredients: [
+            { id: "chicken", name, shoppingCategory: "meat_and_fish" },
+          ],
+        },
+        [key],
+      ),
+    ).toBe(true);
+  }
+  for (const name of [
+    "chicken thighs",
+    "chicken mince",
+    "cooked chicken breast",
+    "bone-in chicken breast",
+    "skin-on chicken breast",
+  ]) {
+    expect(
+      matchesIngredientKeys(
+        {
+          ingredients: [
+            { id: "chicken", name, shoppingCategory: "meat_and_fish" },
+          ],
+        },
+        [key],
+      ),
+    ).toBe(false);
+  }
+  expect(planIngredientKey({ ...breast, shoppingCategory: "other" })).not.toBe(
+    key,
+  );
+});

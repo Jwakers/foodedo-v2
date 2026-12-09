@@ -178,6 +178,7 @@ function AdminWorkspace() {
               selection: "Choosing a catalogue gap",
               authoring: "Writing the recipe",
               improve: "Reviewing and improving the recipe",
+              ingredient_matching: "Linking ingredients",
               culinary_review: "Checking cooking quality",
               targeted_repair: "Refining the recipe",
               photography: "Generating food photography",

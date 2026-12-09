@@ -320,7 +320,7 @@ export function IngredientsScreen({
 } & TimerActions) {
   return (
     <main className="mx-auto min-h-dvh w-full max-w-175 bg-paper">
-      <header className="flex min-h-17 items-center border-b border-border px-page-inline pt-[env(safe-area-inset-top)]">
+      <header className="sticky top-0 z-10 flex min-h-17 items-center border-b border-border bg-paper px-page-inline pt-[env(safe-area-inset-top)]">
         <Button
           variant="ghost"
           size="headerIcon"

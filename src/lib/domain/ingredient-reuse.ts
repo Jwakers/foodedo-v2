@@ -69,15 +69,22 @@ const differentForm =
 export function reusableIngredientLines(
   ingredients: readonly RecipeIngredientLine[],
 ): RecipeIngredientLine[] {
-  return ingredients.filter(
-    (line) =>
+  return ingredients.filter((line) => {
+    const name = normaliseIngredientName(line.name);
+    const notes = [line.note, line.sourceText].filter(Boolean).join(" ");
+    const freshProduceOrDairy =
       (line.shoppingCategory === "fruit_and_veg" ||
         line.shoppingCategory === "dairy_and_eggs") &&
-      reuseNames.has(normaliseIngredientName(line.name)) &&
-      !differentForm.test(
-        [line.note, line.sourceText].filter(Boolean).join(" "),
-      ),
-  );
+      reuseNames.has(name);
+    // Breast fillets are the same cut. Other cuts and prepared meat stay distinct.
+    const chickenBreast =
+      line.shoppingCategory === "meat_and_fish" &&
+      name === "chicken breast" &&
+      !/\b(cooked|smoked|breaded|marinated|bone[- ]in|skin[- ]on)\b/i.test(
+        notes,
+      );
+    return (freshProduceOrDairy || chickenBreast) && !differentForm.test(notes);
+  });
 }
 
 export function reuseIngredientKeys(

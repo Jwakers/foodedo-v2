@@ -535,3 +535,79 @@ test("editing saved-plan ingredients preserves meals, reconciles Shopping, and r
   }))!.items;
   expect(items.some((item) => item.isFromIngredientsToUse)).toBe(false);
 });
+
+test("chicken breast aliases reach catalogue filters, saved plan summaries and Shopping without rewriting recipes", async () => {
+  const { t, owner, claim } = await setup();
+  const names = ["chicken breast", "chicken breast fillets"];
+  await t.run(async (ctx) => {
+    for (const [index, mealIndex] of [0, 2].entries()) {
+      const meal = await ctx.db
+        .query("catalogueMeals")
+        .withIndex("by_meal_id_and_version", (q) =>
+          q.eq("catalogueMealId", `meal-${mealIndex}`).eq("version", 1),
+        )
+        .unique();
+      if (!meal) throw new Error("Missing meal");
+      await ctx.db.patch(meal._id, {
+        title:
+          index === 0 ? "Chicken Alfredo Pasta" : "Peri-Peri Chicken Wraps",
+        ingredients: [
+          {
+            id: "chicken",
+            name: names[index],
+            shoppingCategory: "meat_and_fish",
+            quantity: index === 0 ? "400" : "600",
+            unit: "g",
+          },
+        ],
+        proteinCategory: "chicken",
+      });
+    }
+  });
+  const catalogue = await t.query(api.catalogue.getCurrent, {});
+  for (const [index, id] of ["meal-0", "meal-2"].entries()) {
+    const meal = catalogue?.meals.find((meal) => meal.id === id);
+    expect(meal?.ingredientNames).toEqual([
+      { name: "chicken breast", shoppingCategory: "meat_and_fish" },
+    ]);
+    expect(meal?.reuseIngredients?.[0].name).toBe(names[index]);
+  }
+  const matches = await t.query(api.catalogue.list, {
+    paginationOpts: { numItems: 10, cursor: null },
+    sharedIngredientKeys: [
+      planIngredientKey({
+        name: "chicken breast",
+        shoppingCategory: "meat_and_fish",
+      }),
+    ],
+  });
+  expect(matches.page.map((meal) => meal.id).toSorted()).toEqual([
+    "meal-0",
+    "meal-2",
+  ]);
+  expect(
+    (await owner.mutation(api.mealPlans.claimGuestDraft, claim)).status,
+  ).toBe("claimed");
+  const plan = await owner.query(api.mealPlans.getCurrent, {});
+  expect(
+    plan?.mealSlots.slice(0, 2).map((slot) => slot.reuseIngredients?.[0].name),
+  ).toEqual(names);
+  const shopping = await owner.query(api.shoppingLists.getCurrent, {});
+  if (shopping.status !== "ready" || !shopping.list)
+    throw new Error("Missing Shopping");
+  const meat = shopping.list.items.filter(
+    (item) => item.category === "meat_and_fish",
+  );
+  expect(meat).toHaveLength(1);
+  expect(meat[0].displayName).toBe("1000 g chicken breasts");
+  expect(meat[0].sources.map((source) => source.amount)).toEqual([
+    "400 g",
+    "600 g",
+  ]);
+  const recipes = await t.run(async (ctx) =>
+    Promise.all(
+      plan!.mealSlots.slice(0, 2).map((slot) => ctx.db.get(slot.recipeId!)),
+    ),
+  );
+  expect(recipes.map((recipe) => recipe?.ingredients[0].name)).toEqual(names);
+});

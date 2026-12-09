@@ -310,3 +310,56 @@ test("a newer catalogue revision cannot supply invented reuse facts for an older
     );
   }
 });
+
+test("Alfredo and peri-peri breast fillets share one ingredient and retain scaled source amounts", () => {
+  const breast = {
+    ...line("chicken breast", "400"),
+    shoppingCategory: "meat_and_fish" as const,
+  };
+  const fillets = {
+    ...line("chicken breast fillets", "600"),
+    shoppingCategory: "meat_and_fish" as const,
+  };
+  expect(reuseIngredientKeys([breast])).toEqual(reuseIngredientKeys([fillets]));
+  expect(reuseIngredientKeys([breast])).toHaveLength(1);
+  const shared = sharedPlanIngredients([
+    row(
+      "2026-11-01",
+      "Chicken Alfredo Pasta",
+      reusableIngredientLines([breast]),
+    ),
+    row(
+      "2026-11-02",
+      "Peri-Peri Chicken Wraps",
+      reusableIngredientLines([fillets]),
+    ),
+  ]);
+  expect(shared).toHaveLength(1);
+  expect(shared[0].displayName).toBe("500 g chicken breasts");
+  expect(shared[0].sources.map((s) => s.amounts)).toEqual([
+    ["200 g chicken breasts"],
+    ["300 g chicken breasts"],
+  ]);
+  expect([breast.name, fillets.name]).toEqual([
+    "chicken breast",
+    "chicken breast fillets",
+  ]);
+  for (const name of [
+    "chicken thigh",
+    "chicken breast mince",
+    "cooked chicken breast",
+    "frozen chicken breast",
+    "skin-on chicken breast",
+    "bone-in chicken breast",
+  ]) {
+    expect(reuseIngredientKeys([{ ...breast, name }])).toEqual([]);
+  }
+  for (const note of [
+    "cooked and shredded",
+    "frozen, thawed",
+    "bone-in",
+    "skin-on",
+  ]) {
+    expect(reuseIngredientKeys([{ ...breast, note }])).toEqual([]);
+  }
+});

@@ -125,6 +125,7 @@ export default defineSchema({
       promptVersion: v.string(),
       imageStyleVersion: v.string(),
       textModel: v.string(),
+      ingredientLinkModel: v.optional(v.string()),
       imageModel: v.string(),
       imageSize: v.optional(v.string()),
       imageQuality: v.optional(

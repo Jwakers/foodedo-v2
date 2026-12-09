@@ -53,6 +53,24 @@ if (new URLSearchParams(location.search).has("many")) {
     }
 }
 
+if (new URLSearchParams(location.search).has("chicken")) {
+  rows.forEach((row, index) => {
+    if (row.kind !== "planned") return;
+    row.meal.title =
+      index === 0 ? "Chicken Alfredo Pasta" : "Peri-Peri Chicken Wraps";
+    row.meal.proteinCategory = "chicken";
+    row.meal.reuseIngredients = [
+      {
+        id: "chicken",
+        name: index === 0 ? "chicken breast" : "chicken breast fillets",
+        quantity: index === 0 ? "400" : "600",
+        unit: "g",
+        shoppingCategory: "meat_and_fish",
+      },
+    ];
+  });
+}
+
 export const recipes = rows.flatMap((row) =>
   row.kind === "planned"
     ? [

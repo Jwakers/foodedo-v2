@@ -104,27 +104,65 @@ test("on-hand ingredients keep normal checkboxes, full amounts and only between-
     fullPage: true,
   });
 });
-test("existing source drawer removes and restores an on-hand item without rewriting its total", async ({
-  page,
-}) => {
-  const section = page.getByRole("region", { name: "You said you have" });
-  await section
-    .getByRole("button", { name: /View details for 250 g spinach/ })
-    .click();
-  const drawer = page.getByRole("dialog");
-  await expect(drawer.getByText(/full recipe amounts/)).toBeVisible();
-  await expect(
-    drawer.getByRole("button", { name: /Chickpea curry/ }),
-  ).toBeVisible();
-  await drawer
-    .getByRole("button", { name: "Remove from list", exact: true })
-    .click();
-  await expect(drawer).not.toBeVisible();
-  await expect(section.getByRole("checkbox")).toHaveCount(1);
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(section.getByRole("checkbox")).toHaveCount(2);
-  await expect(section).toContainText("250 g needed");
-});
+for (const reducedMotion of ["no-preference", "reduce"] as const)
+  test(`removal waits for the drawer to close and preserves Undo (${reducedMotion})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    const section = page.getByRole("region", { name: "You said you have" });
+    await section
+      .getByRole("button", { name: /View details for 250 g spinach/ })
+      .click();
+    const drawer = page.getByRole("dialog");
+    await expect(drawer.getByText(/full recipe amounts/)).toBeVisible();
+    await expect(
+      drawer.getByRole("button", { name: /Chickpea curry/ }),
+    ).toBeVisible();
+    await expect(drawer).toHaveCSS(
+      "transform",
+      /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/,
+    );
+    await page.evaluate(() => {
+      const root = document.documentElement;
+      root.dataset.toastDrawerOverlap = "false";
+      const observer = new MutationObserver(() => {
+        const drawer = document.querySelector('[role="dialog"]');
+        if (drawer?.getAttribute("data-state") === "closed") {
+          root.dataset.closingContent = drawer.textContent?.includes(
+            "250 g spinach",
+          )
+            ? "retained"
+            : "missing";
+        }
+        if (drawer && document.querySelector("[data-sonner-toast]"))
+          root.dataset.toastDrawerOverlap = "true";
+      });
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["data-state"],
+      });
+    });
+    await drawer
+      .getByRole("button", { name: "Remove from list", exact: true })
+      .click();
+    await expect(drawer).not.toBeVisible();
+    await expect(section.getByRole("checkbox")).toHaveCount(1);
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    await expect(undo).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-toast-drawer-overlap",
+      "false",
+    );
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-closing-content",
+      "retained",
+    );
+    await undo.click();
+    await expect(section.getByRole("checkbox")).toHaveCount(2);
+    await expect(section).toContainText("250 g needed");
+  });
 
 test("shopping source previews keep the household snapshot and plan servings without changing Shopping", async ({
   page,
@@ -163,4 +201,44 @@ test("shopping source previews keep the household snapshot and plan servings wit
   await page.keyboard.press("Escape");
   await expect(drawer).not.toBeVisible();
   await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
+});
+
+test("removal errors also appear after the drawer closes", async ({ page }) => {
+  await page.goto("https://ingredient-shopping.fixture/?remove-fails");
+  await page
+    .getByRole("button", { name: /View details for 250 g spinach/ })
+    .click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer).toHaveCSS(
+    "transform",
+    /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/,
+  );
+  await page.evaluate(() => {
+    document.documentElement.dataset.toastDrawerOverlap = "false";
+    new MutationObserver(() => {
+      if (
+        document.querySelector('[role="dialog"]') &&
+        document.querySelector("[data-sonner-toast]")
+      )
+        document.documentElement.dataset.toastDrawerOverlap = "true";
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await drawer
+    .getByRole("button", { name: "Remove from list", exact: true })
+    .click();
+  await expect(
+    page.getByText("That item couldn’t be removed. Try again.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(drawer).toBeHidden();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-toast-drawer-overlap",
+    "false",
+  );
+  await expect(
+    page
+      .getByRole("region", { name: "You said you have" })
+      .getByRole("checkbox"),
+  ).toHaveCount(2);
 });

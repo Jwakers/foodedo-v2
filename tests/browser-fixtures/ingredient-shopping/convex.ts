@@ -4,6 +4,11 @@ import { updateItem } from "./state";
 export function useMutation(ref: FunctionReference<"mutation">) {
   const name = getFunctionName(ref);
   const mutate = async (args: { itemId?: string; checked?: boolean }) => {
+    if (
+      name === "shoppingLists:removeItem" &&
+      new URLSearchParams(location.search).has("remove-fails")
+    )
+      throw new Error("Removal failed");
     if (name === "shoppingLists:setItemChecked")
       updateItem(args.itemId, { checked: args.checked });
     else if (name === "shoppingLists:removeItem")
