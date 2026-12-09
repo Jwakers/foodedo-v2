@@ -331,7 +331,7 @@
       },
       {
         "heading": "Can I change every recipe’s servings?",
-        "body": "Choose servings when setting up a plan, then check individual recipes and shopping quantities. Recipes that support scaling offer serving adjustments. Source-only recipes keep the author’s quantities and do not offer a scaling control."
+        "body": "Choose servings when setting up a plan, then check individual recipes and shopping quantities. In a plan, you can also change the servings for a single dinner with \"Servings for this meal\" (1 to 20). Recipes that support scaling offer serving adjustments. Source-only recipes keep the author’s quantities and do not offer a scaling control."
       },
       {
         "heading": "Where do I add milk or other everyday extras?",
@@ -379,11 +379,11 @@
     "sections": [
       {
         "heading": "1. Try a suggested week",
-        "body": "On Home, choose Plan my week. In Plan your week, choose how many days you need, the start date and servings. Choose Plan my week there to generate suggestions, then review the dinners, swap unsuitable meals or leave a day free. You can try this without an account or a saved recipe collection."
+        "body": "On Home, choose Plan my week. In Plan your week, choose how many days you need, the start date and servings. Choose Plan my week there to generate suggestions, then review the dinners, swap unsuitable meals or leave a day free. You can also add ingredients you'd like to use under \"Cook from what you have\", and the plan favours dinners that use them. You can try this without an account or a saved recipe collection."
       },
       {
         "heading": "2. Review your dinners",
-        "body": "Read recipe details and swap meals that do not fit. Check allergens, ingredients and cooking instructions yourself before deciding what to cook."
+        "body": "Read recipe details and swap meals that do not fit. Check allergens, ingredients and cooking instructions yourself before deciding what to cook. When you review or open your plan, \"Shared ingredients\" shows ingredients used in more than one meal, with the quantities for this plan, and \"Possible leftovers\" shows when the meat in your plan would leave a fair amount spare from an example pack size, so check pack sizes at your shop."
       },
       {
         "heading": "3. Keep the plan",
@@ -399,7 +399,7 @@
       },
       {
         "heading": "6. Import a useful personal recipe",
-        "body": "When signed in, open Recipes and import a supported recipe link or paste the recipe text. Usable imports save automatically in Yours; incomplete imports ask for missing information. Check the result and edit errors. Not every website can be read, and this flow does not import photos or videos."
+        "body": "When signed in, open Recipes and import a supported recipe link or paste the recipe text, including Instagram and TikTok posts where the recipe is written in the post. Usable imports save automatically in Yours; incomplete imports ask for missing information. Check the result and edit errors. Not every website can be read, and this flow does not import photos or videos."
       }
     ],
     "related": ["/faq", "/household-meal-planning", "/recipe-to-shopping-list"]

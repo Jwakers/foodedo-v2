@@ -1,6 +1,30 @@
 import type { BlogArticle } from "./content";
 import guideContent from "./guides.json";
 
+type BodyPart = { text: string; href?: string };
+
+function sectionBody(body: string | BodyPart[][], sectionIndex: number) {
+  const paragraphs = typeof body === "string" ? [[{ text: body }]] : body;
+  return paragraphs.map((parts, paragraphIndex) => ({
+    _type: "block" as const,
+    _key:
+      paragraphIndex === 0
+        ? `body-${sectionIndex}`
+        : `body-${sectionIndex}-${paragraphIndex}`,
+    style: "normal",
+    markDefs: parts.flatMap((part, partIndex) =>
+      part.href
+        ? [{ _type: "link", _key: `inline-${partIndex}`, href: part.href }]
+        : [],
+    ),
+    children: parts.map((part, partIndex) => ({
+      _type: "span" as const,
+      text: part.text,
+      ...(part.href ? { marks: [`inline-${partIndex}`] } : {}),
+    })),
+  }));
+}
+
 export const localGuides = guideContent.map((guide) => {
   const article: BlogArticle & { indexExcerpt: string } = {
     _id: `guide:${guide.slug}`,
@@ -16,12 +40,7 @@ export const localGuides = guideContent.map((guide) => {
         style: "h2",
         children: [{ _type: "span" as const, text: section.heading }],
       },
-      {
-        _type: "block" as const,
-        _key: `body-${index}`,
-        style: "normal",
-        children: [{ _type: "span" as const, text: section.body }],
-      },
+      ...sectionBody(section.body, index),
       ...("link" in section && section.link
         ? [
             {

@@ -64,6 +64,35 @@
         }
       },
       {
+        "heading": "One pack, two dinners",
+        "body": [
+          [
+            {
+              "text": "Say you plan "
+            },
+            {
+              "text": "Pakistani-Style Chicken Karahi with Basmati Rice",
+              "href": "/recipes/pakistani-style-chicken-karahi-with-basmati-rice"
+            },
+            {
+              "text": ", which uses 700 g chicken thigh fillets. An example pack of chicken thigh fillets is 600 g, so on its own the karahi means buying 2 packs (1,200 g), with 500 g spare. That is 42% of what you'd buy. Add "
+            },
+            {
+              "text": "Smoky Chicken and Chickpea Stew with Rice",
+              "href": "/recipes/spicy-chicken-and-chickpea-stew"
+            },
+            {
+              "text": ", which uses 500 g chicken thigh fillets. Together, the two dinners need 1,200 g: exactly 2 packs, with nothing spare."
+            }
+          ],
+          [
+            {
+              "text": "Choose pack sizes last, once you know the combined amount. In a Foodedo plan, \"Possible leftovers\" does this check for meat packs. It uses example pack sizes and only points out a spare amount when it is at least 15% of the packs you'd buy. Pack sizes vary between shops, so check them at your shop."
+            }
+          ]
+        ]
+      },
+      {
         "heading": "Check what you already have",
         "body": "Open an ingredient’s details to see the meals that need it. Check your cupboards yourself, then remove items you do not need to buy. Removed items can be restored if you change your mind."
       },

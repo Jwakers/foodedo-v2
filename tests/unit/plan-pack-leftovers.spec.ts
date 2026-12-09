@@ -85,6 +85,22 @@ test("uses serving-scaled totals across meals and reports several proteins", () 
   ]);
 });
 
+test("combines chicken thigh fillets across two dinners before checking spare packs", () => {
+  const karahi = recipe(line("chicken thigh fillets", "700"));
+  const stew = recipe(line("chicken thigh fillets", "500"));
+
+  expect(planPackLeftovers([karahi])).toEqual([
+    {
+      name: "Chicken thigh fillets",
+      packGrams: 600,
+      requiredGrams: 700,
+      packs: 2,
+      spareGrams: 500,
+    },
+  ]);
+  expect(planPackLeftovers([karahi, stew])).toEqual([]);
+});
+
 test("distinguishes bone-in and boneless thighs", () => {
   expect(
     planPackLeftovers([
